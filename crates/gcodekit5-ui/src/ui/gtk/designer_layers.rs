@@ -5,7 +5,7 @@
 
 use gtk4::gdk::ModifierType;
 use gtk4::prelude::*;
-use gtk4::{Box, Button, DrawingArea, Entry, Image, Label, ListBox, Orientation, ScrolledWindow};
+use gtk4::{Box, Button, DrawingArea, Entry, Label, ListBox, Orientation, ScrolledWindow};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -13,7 +13,6 @@ use crate::t;
 use gcodekit5_core::Shared;
 use gcodekit5_designer::commands::{DesignerCommand, Reorder};
 use gcodekit5_designer::designer_state::DesignerState;
-use gcodekit5_designer::shapes::OperationType;
 
 /// Callback invoked when the panel changed the selection or the model.
 type ChangeCallback = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
@@ -141,7 +140,17 @@ impl LayersPanel {
             let list_box_click = list_box.clone();
             let selection_anchor = selection_anchor.clone();
             let click = gtk4::GestureClick::new();
-            click.connect_pressed(move |gesture, _, _, y| {
+            click.connect_pressed(move |gesture, _, x, y| {
+                if let Some(picked) = list_box_click.pick(x, y, gtk4::PickFlags::DEFAULT) {
+                    let button = if picked.is::<Button>() {
+                        Some(picked)
+                    } else {
+                        picked.ancestor(Button::static_type())
+                    };
+                    if button.is_some_and(|widget| widget.has_css_class("object-visibility")) {
+                        return;
+                    }
+                }
                 let mods = gesture.current_event_state();
                 let ctrl = mods.contains(ModifierType::CONTROL_MASK);
                 let shift = mods.contains(ModifierType::SHIFT_MASK);
@@ -504,7 +513,7 @@ impl LayersPanel {
         };
 
         // 2. Obtain shapes with their current position (index in draw_order)
-        let shapes_with_position: Vec<(usize, u64, String, Option<u64>, String, OperationType)> = {
+        let shapes_with_position: Vec<(usize, u64, String, Option<u64>, String, bool)> = {
             let state_ref = state.borrow();
             let draw_order = state_ref.canvas.shape_store.draw_order();
             let mut positions = std::collections::HashMap::new();
@@ -548,7 +557,7 @@ impl LayersPanel {
                         shape_obj.name.clone(),
                         shape_obj.group_id,
                         shape_type,
-                        shape_obj.operation_type,
+                        shape_obj.visible,
                     )
                 })
                 .collect()
@@ -563,22 +572,51 @@ impl LayersPanel {
         }
 
         // Rebuild rows
-        for (position, shape_id, shape_name, group_id, shape_type, operation_type) in shapes {
-            let row_box = Box::new(Orientation::Horizontal, 4);
+        for (position, shape_id, shape_name, group_id, shape_type, visible) in shapes {
+            let row_box = Box::new(Orientation::Horizontal, 2);
             row_box.set_margin_start(4);
             row_box.set_margin_end(4);
             row_box.set_margin_top(1);
             row_box.set_margin_bottom(1);
 
-            // CAM operation icon
-            let (op_icon, op_tooltip) = match operation_type {
-                OperationType::Pocket => ("selection-mode-symbolic", t!("Pocket operation")),
-                OperationType::Profile => ("emblem-documents-symbolic", t!("Profile operation")),
+            let visibility_btn = Button::from_icon_name(if visible {
+                "view-reveal-symbolic"
+            } else {
+                "view-conceal-symbolic"
+            });
+            visibility_btn.add_css_class("flat");
+            visibility_btn.add_css_class("object-visibility");
+            let tooltip = if visible {
+                t!("Hide object")
+            } else {
+                t!("Show object")
             };
-            let op_image = Image::from_icon_name(op_icon);
-            op_image.set_tooltip_text(Some(&op_tooltip));
-            op_image.set_pixel_size(14);
-            row_box.append(&op_image);
+            visibility_btn.set_tooltip_text(Some(&tooltip));
+            visibility_btn.update_property(&[gtk4::accessible::Property::Label(&tooltip)]);
+            let visibility_state = state.clone();
+            let visibility_canvas = canvas.clone();
+            visibility_btn.connect_clicked(move |button| {
+                let mut state = visibility_state.borrow_mut();
+                if let Some(obj) = state.canvas.get_shape_mut(shape_id) {
+                    obj.visible = !obj.visible;
+                    let visible = obj.visible;
+                    button.set_icon_name(if visible {
+                        "view-reveal-symbolic"
+                    } else {
+                        "view-conceal-symbolic"
+                    });
+                    let tooltip = if visible {
+                        t!("Hide object")
+                    } else {
+                        t!("Show object")
+                    };
+                    button.set_tooltip_text(Some(&tooltip));
+                    button.update_property(&[gtk4::accessible::Property::Label(&tooltip)]);
+                    state.is_modified = true;
+                    visibility_canvas.queue_draw();
+                }
+            });
+            row_box.append(&visibility_btn);
 
             // EDITABLE ORDER NUMBER
             let position_entry = Entry::new();
@@ -682,16 +720,20 @@ impl LayersPanel {
                 }
             });
 
+            let tooltip_norder = t!("Order No");
+            position_entry.set_tooltip_text(Some(&tooltip_norder));
             row_box.append(&position_entry);
 
             // Shape type label
             let type_label = Label::new(Some(&shape_type));
-            type_label.set_width_chars(4);
+/*
+            type_label.set_width_chars(3);
+            type_label.set_max_width_chars(3);
+            type_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            type_label.set_tooltip_text(Some(&shape_type));
             type_label.set_xalign(0.0);
-            type_label.set_margin_start(2);
-            type_label.set_margin_end(2);
             row_box.append(&type_label);
-
+*/
             // ID Label
             let id_label = Label::new(Some(&format!("#{}", shape_id)));
             id_label.set_width_chars(3);
@@ -699,14 +741,17 @@ impl LayersPanel {
             id_label.set_margin_start(2);
             id_label.set_margin_end(2);
             row_box.append(&id_label);
+            row_box.set_tooltip_text(Some(&shape_type));
 
             // Name Entry
             let name_entry = Entry::new();
             name_entry.set_text(&shape_name);
-            name_entry.set_hexpand(true);
             name_entry.set_height_request(14);
             name_entry.set_margin_top(0);
             name_entry.set_margin_bottom(0);
+
+            let tooltip_name = t!("Edit name");
+            name_entry.set_tooltip_text(Some(&tooltip_name));
 
             let state_clone = state.clone();
             name_entry.connect_changed(move |entry| {
@@ -739,10 +784,13 @@ impl LayersPanel {
                 "-".to_string()
             };
             let group_label = Label::new(Some(&group_text));
-            group_label.set_width_chars(5);
             group_label.set_xalign(1.0);
             group_label.set_margin_start(2);
             group_label.set_margin_end(2);
+            group_label.set_width_request(40);
+
+            let tooltip_group = t!("Group N.");
+            group_label.set_tooltip_text(Some(&tooltip_group));
 
             if let Some(gid) = group_id {
                 group_label.add_css_class("group-badge");

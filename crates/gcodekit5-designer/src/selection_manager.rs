@@ -103,22 +103,24 @@ impl SelectionManager {
         self.selected_id = None;
     }
 
-    /// Selects all shapes in the store.
+    /// Selects all visible shapes in the store.
     ///
-    /// Sets the `selected` flag to `true` on all shapes and sets the
-    /// primary selection to the topmost (last in draw order) shape.
+    /// Selects visible shapes and sets the primary selection to the topmost
+    /// visible shape. Hidden shapes are deselected.
     ///
     /// # Arguments
     ///
     /// * `store` - The shape store containing shapes to select
     pub fn select_all(&mut self, store: &mut ShapeStore) {
         for obj in store.iter_mut() {
-            obj.selected = true;
+            obj.selected = obj.visible;
         }
         // Set selected_id to the last one if any exist
-        if let Some(last_id) = store.draw_order_iter().last() {
-            self.selected_id = Some(last_id);
-        }
+        self.selected_id = store
+            .iter()
+            .filter(|obj| obj.visible)
+            .map(|obj| obj.id)
+            .last();
     }
 
     /// Selects the topmost shape at the given point.
@@ -187,7 +189,7 @@ impl SelectionManager {
         // Find the shape at the point (topmost first)
         for id in store.draw_order_iter().rev() {
             if let Some(obj) = store.get(id) {
-                if !obj.contains_point(point, tolerance) {
+                if !obj.visible || !obj.contains_point(point, tolerance) {
                     continue;
                 }
 
@@ -217,7 +219,7 @@ impl SelectionManager {
             let ids_to_select: Vec<u64> = if let Some(gid) = found_group_id {
                 store
                     .iter()
-                    .filter(|o| o.group_id == Some(gid))
+                    .filter(|o| o.visible && o.group_id == Some(gid))
                     .map(|o| o.id)
                     .collect()
             } else {
@@ -320,7 +322,7 @@ impl SelectionManager {
         let mut groups_to_select = Vec::new();
 
         for obj in store.iter_mut() {
-            if candidates.contains(&obj.id) {
+            if obj.visible && candidates.contains(&obj.id) {
                 let (sx1, sy1, sx2, sy2) = obj.get_total_bounds();
                 // Check for intersection
                 if sx1 < rx + rw && sx2 > rx && sy1 < ry + rh && sy2 > ry {
@@ -341,7 +343,8 @@ impl SelectionManager {
         // Select all members of intersected groups
         if !groups_to_select.is_empty() {
             for obj in store.iter_mut() {
-                if let Some(gid) = obj.group_id
+                if obj.visible
+                    && let Some(gid) = obj.group_id
                     && groups_to_select.contains(&gid)
                 {
                     obj.selected = true;
@@ -370,7 +373,7 @@ impl SelectionManager {
 
         if let Some(gid) = group_id_to_select {
             for obj in store.iter_mut() {
-                if obj.group_id == Some(gid) {
+                if (obj.visible || obj.id == id) && obj.group_id == Some(gid) {
                     obj.selected = true;
                 }
             }

@@ -688,7 +688,11 @@ impl DesignerCanvas {
                 // If the click is on a resize handle for the current selection, do not
                 // change selection here. Handles extend outside shapes, and a normal
                 // empty-space click would deselect and prevent resizing.
-                let selected_count = state.canvas.shapes().filter(|s| s.selected).count();
+                let selected_count = state
+                    .canvas
+                    .shapes()
+                    .filter(|s| s.selected && s.visible)
+                    .count();
                 if selected_count > 0 {
                     let bounds_opt = if selected_count > 1 {
                         let mut min_x = f64::INFINITY;
@@ -697,7 +701,7 @@ impl DesignerCanvas {
                         let mut max_y = f64::NEG_INFINITY;
                         let mut any = false;
 
-                        for obj in state.canvas.shapes().filter(|s| s.selected) {
+                        for obj in state.canvas.shapes().filter(|s| s.selected && s.visible) {
                             let (x1, y1, x2, y2) = Self::selection_bounds(&obj.shape);
                             min_x = min_x.min(x1);
                             min_y = min_y.min(y1);
@@ -711,14 +715,12 @@ impl DesignerCanvas {
                         } else {
                             None
                         }
-                    } else if let Some(selected_id) = state.canvas.selection_manager.selected_id() {
+                    } else {
                         state
                             .canvas
                             .shapes()
-                            .find(|s| s.id == selected_id)
+                            .find(|s| s.selected && s.visible)
                             .map(|obj| Self::selection_bounds(&obj.shape))
-                    } else {
-                        None
                     };
 
                     if let Some(bounds) = bounds_opt
@@ -909,7 +911,11 @@ impl DesignerCanvas {
                 let (selected_id_opt, bounds_opt, is_group_resize) = {
                     let state = self.state.borrow();
 
-                    let selected_count = state.canvas.shapes().filter(|s| s.selected).count();
+                    let selected_count = state
+                        .canvas
+                        .shapes()
+                        .filter(|s| s.selected && s.visible)
+                        .count();
                     if selected_count > 1 {
                         let mut min_x = f64::INFINITY;
                         let mut min_y = f64::INFINITY;
@@ -917,7 +923,7 @@ impl DesignerCanvas {
                         let mut max_y = f64::NEG_INFINITY;
                         let mut any = false;
 
-                        for obj in state.canvas.shapes().filter(|s| s.selected) {
+                        for obj in state.canvas.shapes().filter(|s| s.selected && s.visible) {
                             let (x1, y1, x2, y2) = Self::selection_bounds(&obj.shape);
                             min_x = min_x.min(x1);
                             min_y = min_y.min(y1);
@@ -931,16 +937,14 @@ impl DesignerCanvas {
                         } else {
                             (None, None, false)
                         }
-                    } else if let Some(selected_id) = state.canvas.selection_manager.selected_id() {
-                        match state.canvas.shapes().find(|s| s.id == selected_id) {
+                    } else {
+                        match state.canvas.shapes().find(|s| s.selected && s.visible) {
                             Some(obj) => {
                                 let bounds = Self::selection_bounds(&obj.shape);
-                                (Some(selected_id), Some(bounds), false)
+                                (Some(obj.id), Some(bounds), false)
                             }
                             _ => (None, None, false),
                         }
-                    } else {
-                        (None, None, false)
                     }
                 };
 
@@ -970,7 +974,7 @@ impl DesignerCanvas {
                         state
                             .canvas
                             .shapes()
-                            .filter(|s| s.selected)
+                            .filter(|s| s.selected && s.visible)
                             .map(|s| (s.id, s.shape.clone()))
                             .collect()
                     };

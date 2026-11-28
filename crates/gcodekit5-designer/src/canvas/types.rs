@@ -65,6 +65,8 @@ pub struct DrawingObject {
     pub name: String,
     pub shape: Shape,
     pub selected: bool,
+    /// Whether this object is displayed on the designer canvas.
+    pub visible: bool,
     pub operation_type: OperationType,
     pub use_custom_values: bool,
     pub pocket_depth: f64,
@@ -161,6 +163,7 @@ impl DrawingObject {
             name,
             shape,
             selected: false,
+            visible: true,
             operation_type: OperationType::default(),
             use_custom_values: false,
             pocket_depth: 0.0,

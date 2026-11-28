@@ -1302,6 +1302,12 @@ msgstr ""
 msgid "Hide Properties"
 msgstr ""
 
+msgid "Hide object"
+msgstr ""
+
+msgid "Show object"
+msgstr ""
+
 msgid "Hide"
 msgstr ""
 
@@ -2953,3 +2959,13 @@ msgstr ""
 
 msgid "Maximum characters per line in output files"
 msgstr ""
+
+msgid "Order No"
+msgstr ""
+
+msgid "Edit name"
+msgstr ""
+
+msgid "Group N."
+msgstr ""
+

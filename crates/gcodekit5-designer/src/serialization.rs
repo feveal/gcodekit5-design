@@ -82,6 +82,9 @@ pub struct ShapeData {
     #[serde(default)]
     pub points: Vec<(f64, f64)>,
     pub selected: bool,
+    /// Canvas visibility; older designs default to visible.
+    #[serde(default = "default_true")]
+    pub visible: bool,
     #[serde(default)]
     pub use_custom_values: bool,
     #[serde(default)]
@@ -593,6 +596,7 @@ impl DesignFile {
             right_angle_corner,
             points: shape_points,
             selected: obj.selected,
+            visible: obj.visible,
             use_custom_values: obj.use_custom_values,
             operation_type: match obj.operation_type {
                 OperationType::Profile => "profile".to_string(),
@@ -869,6 +873,7 @@ impl DesignFile {
             },
             shape,
             selected: data.selected,
+            visible: data.visible,
             operation_type,
             use_custom_values: data.use_custom_values,
             tool_offset_mode: data.tool_offset_mode,

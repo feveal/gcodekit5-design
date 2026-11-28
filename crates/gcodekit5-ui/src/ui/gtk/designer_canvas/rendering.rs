@@ -21,7 +21,7 @@ impl DesignerCanvas {
         preview_current: Option<(f64, f64)>,
         polyline_points: &[Point],
         preview_shapes: &[Shape],
-        preview_tool_offset_shapes: &[Shape],
+        preview_tool_offset_shapes: &[(u64, Shape)],
         toolpaths: &[Toolpath],
         pending_fast_shape: Option<Shape>,
         device_bounds: (f64, f64, f64, f64),
@@ -191,11 +191,11 @@ impl DesignerCanvas {
             .canvas
             .shape_store
             .iter()
-            .filter(|o| o.selected)
+            .filter(|o| o.selected && o.visible)
             .count();
 
         // Draw Shapes
-        for obj in state.canvas.shape_store.iter() {
+        for obj in state.canvas.shape_store.iter().filter(|obj| obj.visible) {
             let has_geometry_modifiers =
                 obj.offset.abs() > 1e-6 || obj.fillet.abs() > 1e-6 || obj.chamfer.abs() > 1e-6;
             let display_shape = if has_geometry_modifiers {
@@ -269,7 +269,10 @@ impl DesignerCanvas {
 
         // Draw tool-offset preview shapes in dashed blue.
         // Only populated in CNC 3D for shapes with Internal/External mode.
-        for shape in preview_tool_offset_shapes {
+        for (id, shape) in preview_tool_offset_shapes {
+            if !state.canvas.get_shape(*id).is_some_and(|obj| obj.visible) {
+                continue;
+            }
             let _ = cr.save();
             cr.set_source_rgba(0.4, 0.7, 1.0, 0.95); // tool offset in blue
             cr.set_line_width(2.0 / zoom);
@@ -306,7 +309,12 @@ impl DesignerCanvas {
             let mut max_x = f64::NEG_INFINITY;
             let mut max_y = f64::NEG_INFINITY;
 
-            for obj in state.canvas.shape_store.iter().filter(|o| o.selected) {
+            for obj in state
+                .canvas
+                .shape_store
+                .iter()
+                .filter(|o| o.selected && o.visible)
+            {
                 let (x1, y1, x2, y2) = if obj.offset.abs() > 1e-6
                     || obj.fillet.abs() > 1e-6
                     || obj.chamfer.abs() > 1e-6

@@ -146,7 +146,7 @@ pub struct DesignerCanvas {
     pub(crate) settings_controller: Option<Rc<SettingsController>>,
     /// Contornos offseteados por herramienta (Internal/External), para el preview
     /// visual en CNC 3D. Se dibujan siempre con punteado azul.
-    pub preview_tool_offset_shapes: SharedVec<Shape>,
+    pub preview_tool_offset_shapes: SharedVec<(u64, Shape)>,
 }
 
 impl DesignerCanvas {
@@ -667,7 +667,7 @@ impl DesignerCanvas {
         store.draw_order_iter().rev().find(|id| {
             store
                 .get(*id)
-                .is_some_and(|obj| obj.contains_point(point, tolerance))
+                .is_some_and(|obj| obj.visible && obj.contains_point(point, tolerance))
         })
     }
 
@@ -781,7 +781,7 @@ impl DesignerCanvas {
         let (is_cnc, tool_radius, shapes_with_offset): (
             bool,
             f64,
-            Vec<(Shape, gcodekit5_designer::model::ToolOffsetMode)>,
+            Vec<(u64, Shape, gcodekit5_designer::model::ToolOffsetMode)>,
         ) = {
             let state = self.state.borrow();
             (
@@ -793,7 +793,7 @@ impl DesignerCanvas {
                     .filter(|s| {
                         s.tool_offset_mode != gcodekit5_designer::model::ToolOffsetMode::Center
                     })
-                    .map(|s| (s.get_effective_shape(), s.tool_offset_mode))
+                    .map(|s| (s.id, s.get_effective_shape(), s.tool_offset_mode))
                     .collect(),
             )
         };
@@ -804,11 +804,11 @@ impl DesignerCanvas {
             return;
         }
 
-        let preview: Vec<Shape> = shapes_with_offset
+        let preview: Vec<(u64, Shape)> = shapes_with_offset
             .iter()
-            .filter_map(|(shape, mode)| {
+            .filter_map(|(id, shape, mode)| {
                 gcodekit5_designer::ops::tool_offset_distance(*mode, tool_radius)
-                    .map(|d| gcodekit5_designer::ops::perform_offset(shape, d))
+                    .map(|d| (*id, gcodekit5_designer::ops::perform_offset(shape, d)))
             })
             .collect();
 

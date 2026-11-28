@@ -175,6 +175,7 @@ impl Canvas {
                 name: obj.name.clone(),
                 shape: new_shape,
                 selected: true, // Select the new object
+                visible: obj.visible,
                 operation_type: obj.operation_type,
                 use_custom_values: obj.use_custom_values,
                 pocket_depth: obj.pocket_depth,

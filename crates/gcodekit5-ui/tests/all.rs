@@ -58,6 +58,8 @@ mod test_cam_offset_selection;
 mod test_command_history;
 #[path = "test_config_setting_filter.rs"]
 mod test_config_setting_filter;
+#[path = "test_designer_visibility.rs"]
+mod test_designer_visibility;
 #[path = "test_device_console_manager.rs"]
 mod test_device_console_manager;
 #[path = "test_dialog_window.rs"]

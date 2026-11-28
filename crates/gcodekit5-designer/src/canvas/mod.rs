@@ -469,7 +469,7 @@ impl Canvas {
         {
             // Calculate tolerance based on zoom (5 pixels on screen)
             let tolerance = 5.0 / self.viewport.zoom();
-            return obj.contains_point(point, tolerance);
+            return obj.visible && obj.contains_point(point, tolerance);
         }
         false
     }
@@ -633,7 +633,7 @@ impl Canvas {
             .filter_map(|&id| {
                 if let Some(obj) = self.shape_store.get(id) {
                     // Use contains_point method of DrawingObject
-                    if obj.contains_point(point, tolerance) {
+                    if obj.visible && obj.contains_point(point, tolerance) {
                         return Some(id);
                     }
                 }

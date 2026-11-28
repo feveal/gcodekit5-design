@@ -1346,6 +1346,12 @@ msgstr "Inspektor"
 msgid "Hide Properties"
 msgstr "Eigenschaften ausblenden"
 
+msgid "Hide object"
+msgstr "Objekt ausblenden"
+
+msgid "Show object"
+msgstr "Objekt anzeigen"
+
 msgid "Hide"
 msgstr "Ausblenden"
 
@@ -3036,3 +3042,13 @@ msgstr "Maximale Zeilenlänge"
 
 msgid "Maximum characters per line in output files"
 msgstr "Maximale Zeichenanzahl pro Zeile in Ausgabedateien"
+
+msgid "Order No"
+msgstr "Bestellnummer"
+
+msgid "Edit name"
+msgstr "Namen bearbeiten"
+
+msgid "Group N."
+msgstr "Gruppe N."
+
