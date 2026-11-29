@@ -63,34 +63,43 @@ impl TabbedBoxMaker {
         designer_view: Option<Rc<crate::ui::gtk::designer::DesignerView>>,
     ) -> Self {
         let content_box = Box::new(Orientation::Vertical, 0);
+        content_box.set_margin_start(12);
+        content_box.set_margin_end(12);
 
-        // Header with Back Button
         let header = Box::new(Orientation::Horizontal, 12);
         header.set_margin_top(12);
         header.set_margin_bottom(12);
-        header.set_margin_start(12);
-        header.set_margin_end(12);
 
-        let back_btn = Button::builder().icon_name("go-previous-symbolic").build();
+        let title_lbl = Label::builder()
+            .label(t!("Tabbed Box Maker"))
+            .css_classes(vec!["title-3"])
+            .hexpand(true)
+            .halign(Align::Start)
+            .build();
 
-        let stack_clone = stack.clone();
-        back_btn.connect_clicked(move |_| {
-            stack_clone.set_visible_child_name("dashboard");
-        });
-
-        header.append(&back_btn);
-        let spacer = Box::new(Orientation::Horizontal, 0);
-        spacer.set_hexpand(true);
-        header.append(&spacer);
+        header.append(&title_lbl);
         header.append(&help_browser::make_help_button("tabbed_box_maker"));
         content_box.append(&header);
+
+        let desc_lbl = Label::builder()
+            .label(format!(
+                r#"{} <a href="https://github.com/florianfesti/boxes">{}</a> {}"#,
+                t!("Generate G-code for laser/CNC cut boxes with finger joints based on the boxes.py algorithm. For more cases involving boxes and other objects, it is recommended to use the "),
+                t!("Boxes"),
+                t!(". Install the Extension in Inkscape. There, generate the models and save them as SVG files. Then import the SVG file into the Designer, rearrange the objects as needed, and generate the G-code to send to the machine.")
+            ))
+            .css_classes(vec!["body"])
+            .wrap(true)
+            .halign(Align::Start)
+            .use_markup(true)
+            .build();
 
         // Split View
         let paned = Paned::new(Orientation::Horizontal);
         paned.set_hexpand(true);
         paned.set_vexpand(true);
 
-        // Sidebar (40% width)
+        // Sidebar (30% width)
         let sidebar = Box::new(Orientation::Vertical, 12);
         sidebar.add_css_class("sidebar");
         sidebar.set_margin_top(24);
@@ -98,27 +107,6 @@ impl TabbedBoxMaker {
         sidebar.set_margin_start(24);
         sidebar.set_margin_end(24);
 
-        let title_lbl = Label::builder()
-            .label(t!("Tabbed Box Maker"))
-            .css_classes(vec!["title-3"])
-            .wrap(true)
-            .halign(Align::Start)
-            .build();
-
-        let desc_lbl = Label::builder()
-    .label(format!(
-        r#"{} <a href="https://github.com/florianfesti/boxes">{}</a> {}"#,
-        t!("Generate G-code for laser/CNC cut boxes with finger joints based on the boxes.py algorithm. For more cases involving boxes and other objects, it is recommended to use the "),
-        t!("Boxes"),
-        t!(". Install the Extension in Inkscape. There, generate the models and save them as SVG files. Then import the SVG file into the Designer, rearrange the objects as needed, and generate the G-code to send to the machine.")
-    ))
-    .css_classes(vec!["body"])
-    .wrap(true)
-    .halign(Align::Start)
-    .use_markup(true)
-    .build();
-
-        sidebar.append(&title_lbl);
         sidebar.append(&desc_lbl);
 
         // Right Panel
@@ -304,7 +292,7 @@ impl TabbedBoxMaker {
         paned.set_end_child(Some(&right_panel));
 
         // Initial ratio only; do not fight user resizing.
-        set_paned_initial_fraction(&paned, 0.40);
+        set_paned_initial_fraction(&paned, 0.30);
 
         content_box.append(&paned);
 

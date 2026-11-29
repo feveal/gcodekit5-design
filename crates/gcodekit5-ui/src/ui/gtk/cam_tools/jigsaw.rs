@@ -2,7 +2,7 @@
 
 use crate::ui::gtk::file_dialog::FileDialogHelpers;
 use gtk4::prelude::*;
-use gtk4::{Align, Box, Button, Entry, Label, Orientation, Paned, ScrolledWindow, Stack};
+use gtk4::{Align, Box, Button, Entry, Label, Orientation, ScrolledWindow, Stack};
 use libadwaita::prelude::*;
 use libadwaita::{ActionRow, PreferencesGroup};
 use std::cell::Cell;
@@ -10,7 +10,7 @@ use std::fs;
 use std::rc::Rc;
 
 use super::CamToolsView;
-use super::common::{create_dimension_row, set_paned_initial_fraction, write_preset_file};
+use super::common::{create_dimension_row, write_preset_file};
 use crate::t;
 use crate::ui::gtk::help_browser;
 use gcodekit5_camtools::jigsaw_puzzle::{JigsawPuzzleMaker, PuzzleParameters};
@@ -34,70 +34,31 @@ pub struct JigsawTool {
 
 impl JigsawTool {
     pub fn new(
-        stack: &Stack,
+        _stack: &Stack,
         settings: Rc<SettingsController>,
         designer_view: Option<Rc<crate::ui::gtk::designer::DesignerView>>,
     ) -> Self {
         let content_box = Box::new(Orientation::Vertical, 0);
+        content_box.set_margin_start(12);
+        content_box.set_margin_end(12);
 
-        // Header
         let header = Box::new(Orientation::Horizontal, 12);
         header.set_margin_top(12);
         header.set_margin_bottom(12);
-        header.set_margin_start(12);
-        header.set_margin_end(12);
-
-        let back_btn = Button::builder().icon_name("go-previous-symbolic").build();
-        let stack_clone = stack.clone();
-        back_btn.connect_clicked(move |_| {
-            stack_clone.set_visible_child_name("dashboard");
-        });
-        header.append(&back_btn);
 
         let title = Label::builder()
             .label(t!("Jigsaw Puzzle Generator"))
             .css_classes(vec!["title-2"])
+            .hexpand(true)
+            .halign(Align::Start)
             .build();
-        title.set_hexpand(true);
-        title.set_halign(Align::Start);
+
         header.append(&title);
-
         header.append(&help_browser::make_help_button("jigsaw_puzzle"));
-
         content_box.append(&header);
 
-        // Paned Layout
-        let paned = Paned::new(Orientation::Horizontal);
-        paned.set_hexpand(true);
-        paned.set_vexpand(true);
-        content_box.append(&paned);
-
-        // Sidebar (40%)
-        let sidebar = Box::new(Orientation::Vertical, 12);
-        sidebar.add_css_class("sidebar");
-        sidebar.set_margin_top(24);
-        sidebar.set_margin_bottom(24);
-        sidebar.set_margin_start(24);
-        sidebar.set_margin_end(24);
-
-        let title_label = Label::builder()
-            .label(t!("Jigsaw Puzzle Generator"))
-            .css_classes(vec!["title-3"])
-            .halign(Align::Start)
-            .build();
-        sidebar.append(&title_label);
-
-        let desc = Label::builder()
-            .label(t!("Create custom jigsaw puzzle patterns from images or blank material. Features Draradech's algorithm for unique pieces."))
-            .css_classes(vec!["body"])
-            .wrap(true)
-            .halign(Align::Start)
-            .build();
-        sidebar.append(&desc);
-
-        // Content Area
-        let right_panel = Box::new(Orientation::Vertical, 0);
-        let scroll_content = Box::new(Orientation::Vertical, 0);
+        // Área de scroll con los parámetros
+        let scroll_content = Box::new(Orientation::Vertical, 12);
         let scrolled = ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .vexpand(true)
@@ -108,7 +69,12 @@ impl JigsawTool {
         let (width_row, width, width_unit) = create_dimension_row(&t!("Width:"), 200.0, &settings);
         let (height_row, height, height_unit) =
             create_dimension_row(&t!("Height:"), 150.0, &settings);
-        let pieces_across = Entry::builder().text("4").valign(Align::Center).build();
+        let pieces_across = Entry::builder()
+            .text("4")
+            .valign(Align::Center)
+            .width_chars(6) // Ancho mínimo compacto (6 caracteres)
+            .max_width_chars(10)
+            .build();
         let pieces_down = Entry::builder().text("3").valign(Align::Center).build();
 
         let seed = Entry::builder().text("42").valign(Align::Center).build();
@@ -150,32 +116,23 @@ impl JigsawTool {
         param_group.add(&seed_row);
 
         scroll_content.append(&param_group);
+        content_box.append(&scrolled);
 
-        right_panel.append(&scrolled);
-
-        // Actions
+        // Actions (sin botón Cancel porque ya no hay navegación atrás)
         let action_box = Box::new(Orientation::Horizontal, 12);
         action_box.set_margin_top(12);
         action_box.set_margin_bottom(12);
-        action_box.set_margin_end(12);
         action_box.set_halign(Align::End);
 
         let load_btn = Button::with_label(&t!("Load"));
         let save_btn = Button::with_label(&t!("Save"));
-        let cancel_btn = Button::with_label(&t!("Cancel"));
         let generate_btn = Button::with_label(&t!("Generate"));
         generate_btn.add_css_class("suggested-action");
         action_box.append(&load_btn);
         action_box.append(&save_btn);
-        action_box.append(&cancel_btn);
         action_box.append(&generate_btn);
 
-        right_panel.append(&action_box);
-
-        paned.set_start_child(Some(&sidebar));
-        paned.set_end_child(Some(&right_panel));
-        // Initial ratio only; do not fight user resizing.
-        set_paned_initial_fraction(&paned, 0.40);
+        content_box.append(&action_box);
 
         let widgets = Rc::new(JigsawWidgets {
             width,
@@ -201,8 +158,6 @@ impl JigsawTool {
 
             settings.on_setting_changed(move |key, value| {
                 if key == "measurement_system" {
-                    // Listeners fire when the setting is edited, before it is saved to
-                    // persistence, so the new system must be taken from `value`.
                     let Ok(new_system) = value.parse::<units::MeasurementSystem>() else {
                         return;
                     };
@@ -235,14 +190,13 @@ impl JigsawTool {
         generate_btn.connect_clicked(move |_| {
             let params = Self::collect_params(&w_gen, &settings_gen);
 
-            // Create progress dialog
             let progress_window = gtk4::Window::builder()
-                .title(t!("Generating Puzzle"))
-                .modal(true)
-                .default_width(400)
-                .default_height(150)
-                .resizable(false)
-                .build();
+            .title(t!("Generating Puzzle"))
+            .modal(true)
+            .default_width(400)
+            .default_height(150)
+            .resizable(false)
+            .build();
 
             let vbox = Box::new(Orientation::Vertical, 12);
             vbox.set_margin_top(24);
@@ -270,13 +224,11 @@ impl JigsawTool {
             let progress_window_clone = progress_window.clone();
             let progress_bar_clone = progress_bar.clone();
 
-            let (result_tx, result_rx) = std::sync::mpsc::channel::<Result<Vec<Vec<(f64, f64)>>, String>>();
-
+            let (result_tx, result_rx) =
+            std::sync::mpsc::channel::<Result<Vec<Vec<(f64, f64)>>, String>>();
             let (cancel_tx, cancel_rx) = std::sync::mpsc::channel();
 
             let cancel_tx_clone = cancel_tx.clone();
-            // Cancelling (button or window close) discards the result; the worker
-            // thread cannot be interrupted mid-generation, so its output is ignored.
             let cancelled = Rc::new(Cell::new(false));
             {
                 let cancelled = cancelled.clone();
@@ -293,7 +245,6 @@ impl JigsawTool {
                 });
             }
 
-            // Spawn background thread
             let _designer_view_thread = designer_view_clone_for_new.clone();
 
             std::thread::spawn(move || {
@@ -303,16 +254,13 @@ impl JigsawTool {
                     }
                     let mut maker = JigsawPuzzleMaker::new(params)?;
                     maker.generate()?;
-                    // Capture generated paths in-memory for designer import
                     let paths = maker.paths_as_f64();
-
                     Ok(paths)
                 })();
 
                 let _ = result_tx.send(result);
             });
 
-            // Simulate progress since JigsawPuzzleMaker doesn't have progress callback yet
             let mut progress = 0.0;
             let designer_view_clone = designer_view_clone_for_new.clone();
             let cancelled_poll = cancelled.clone();
@@ -321,48 +269,50 @@ impl JigsawTool {
                 if cancelled_poll.get() {
                     return glib::ControlFlow::Break;
                 }
-                // Check for result
                 if let Ok(result) = result_rx.try_recv() {
                     progress_window_clone.close();
 
                     match result {
                         Ok(paths) => {
-                            // If a designer view was provided, import paths into the designer
                             if let Some(designer_rc) = designer_view_clone.as_ref() {
-                                // Add paths to the designer canvas
                                 if let Ok(mut state) = designer_rc.canvas.state.try_borrow_mut() {
                                     let total = paths.len();
                                     let mut added_ids: Vec<u64> = Vec::new();
                                     for (i, p) in paths.iter().enumerate() {
-                                        let vertices: Vec<gcodekit5_designer::model::Point> =
-                                            p.iter().map(|(x, y)| gcodekit5_designer::model::Point::new(*x, *y)).collect();
-
-                                        // Border is the last path -> closed polygon. Others -> open path.
+                                        let vertices: Vec<gcodekit5_designer::model::Point> = p
+                                        .iter()
+                                        .map(|(x, y)| {
+                                            gcodekit5_designer::model::Point::new(*x, *y)
+                                        })
+                                        .collect();
                                         let closed = i + 1 == total;
-                                        let path_shape = gcodekit5_designer::model::DesignPath::from_points(&vertices, closed);
-                                        // Use state.add_shape_with_undo to record undo history and obtain the new id.
-                                        let id = state.add_shape_with_undo(gcodekit5_designer::model::Shape::Path(path_shape));
+                                        let path_shape =
+                                        gcodekit5_designer::model::DesignPath::from_points(
+                                            &vertices, closed,
+                                        );
+                                        let id = state.add_shape_with_undo(
+                                            gcodekit5_designer::model::Shape::Path(path_shape),
+                                        );
                                         added_ids.push(id);
                                     }
-
-                                    // If multiple shapes were added, group them so they move together.
                                     if added_ids.len() > 1 {
                                         let group_id = state.canvas.generate_id();
-                                        let group_cmd = gcodekit5_designer::commands::DesignerCommand::GroupShapes(
-                                            gcodekit5_designer::commands::GroupShapes { ids: added_ids.clone(), group_id },
+                                        let group_cmd =
+                                        gcodekit5_designer::commands::DesignerCommand::GroupShapes(
+                                            gcodekit5_designer::commands::GroupShapes {
+                                                ids: added_ids.clone(),                                                                                                   group_id,
+                                            },
                                         );
                                         state.push_command(group_cmd);
                                     }
                                 }
-
-                                // Refresh UI
                                 designer_rc.canvas.notify_model_changed();
-
-                                // Switch to Designer tab so user can edit imported paths
                                 if let Some(parent) = designer_rc.widget.parent()
-                                    && let Ok(parent_stack) = parent.downcast::<gtk4::Stack>() {
+                                    && let Ok(parent_stack) = parent.downcast::<gtk4::Stack>()
+                                    {
                                         parent_stack.set_visible_child_name("designer");
                                     }
+
                             }
                         }
                         Err(e) => {
@@ -374,7 +324,6 @@ impl JigsawTool {
                     }
                     glib::ControlFlow::Break
                 } else {
-                    // Simulate progress
                     progress += 0.05;
                     if progress > 0.95 {
                         progress = 0.95;
@@ -412,13 +361,6 @@ impl JigsawTool {
         load_btn.connect_clicked(move |_| {
             Self::load_params(&w_load, &settings_load);
         });
-
-        // Cancel
-        let stack_clone_cancel = stack.clone();
-        cancel_btn.connect_clicked(move |_| {
-            stack_clone_cancel.set_visible_child_name("dashboard");
-        });
-
         Self {
             content: content_box,
         }
@@ -481,9 +423,9 @@ impl JigsawTool {
                     Ok(params) => Self::apply_params(&w_clone, &params, &settings_clone),
                     Err(e) => {
                         tracing::warn!(
-                            path = %path.display(),
-                            error = %e,
-                            "Failed to load parameters"
+                           path = %path.display(),
+                           error = %e,
+                           "Failed to load parameters"
                         );
                         CamToolsView::show_error_dialog(
                             &t!("Load Error"),

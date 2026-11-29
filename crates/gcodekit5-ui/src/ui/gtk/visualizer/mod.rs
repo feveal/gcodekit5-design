@@ -45,7 +45,7 @@ enum StockSimMessage {
     /// Whole-percent progress (0..=100); sent only when it changes.
     Progress(u8),
     /// Finished: the remaining stock's surface mesh in work coordinates.
-   Done(Vec<f32>, Vec<f32>),
+    Done(Vec<f32>, Vec<f32>),
     /// The simulator could not be created.
     Failed(String),
 }
@@ -105,7 +105,6 @@ fn run_stock_simulation(
         let edges = simulator.get_edge_lines();
         let _ = tx.send(StockSimMessage::Done(mesh, edges));
     }
-
 }
 
 /// Re-run a shown stock removal simulation after a setting it depends on

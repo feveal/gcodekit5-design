@@ -726,14 +726,14 @@ impl LayersPanel {
 
             // Shape type label
             let type_label = Label::new(Some(&shape_type));
-/*
-            type_label.set_width_chars(3);
-            type_label.set_max_width_chars(3);
-            type_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-            type_label.set_tooltip_text(Some(&shape_type));
-            type_label.set_xalign(0.0);
-            row_box.append(&type_label);
-*/
+            /*
+                        type_label.set_width_chars(3);
+                        type_label.set_max_width_chars(3);
+                        type_label.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+                        type_label.set_tooltip_text(Some(&shape_type));
+                        type_label.set_xalign(0.0);
+                        row_box.append(&type_label);
+            */
             // ID Label
             let id_label = Label::new(Some(&format!("#{}", shape_id)));
             id_label.set_width_chars(3);

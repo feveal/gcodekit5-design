@@ -3053,3 +3053,17 @@ msgstr "Modifica nome"
 msgid "Group N."
 msgstr "Gruppo N."
 
+msgid "Choose a tool from the list to configure it."
+msgstr "Seleziona uno strumento dall'elenco per configurarlo."
+
+msgid "Generators"
+msgstr "Generatori"
+
+msgid "Engraving"
+msgstr "Incisione"
+
+msgid "Calculators"
+msgstr "Calcolatori"
+
+msgid "Maintenance"
+msgstr "Manutenzione"

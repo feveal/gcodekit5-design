@@ -13,7 +13,6 @@ mod speeds_feeds_page;
 mod spoilboard_grid;
 mod spoilboard_surfacing;
 mod tabbed_box;
-// mod vector_engraving;
 
 // Re-export all tool types
 pub use bitmap_engraving::BitmapEngravingTool;
@@ -27,10 +26,9 @@ pub use spoilboard_surfacing::SpoilboardSurfacingTool;
 pub use tabbed_box::TabbedBoxMaker;
 
 use crate::ui::gtk::common::text_dropdown::{TextDropDownExt, new_text_dropdown};
-use common::set_paned_initial_fraction;
 
 use gtk4::prelude::*;
-use gtk4::{Align, Box, Button, Image, Label, Orientation, Paned, ScrolledWindow, Stack};
+use gtk4::{Align, Box, Button, Image, Label, Orientation, ScrolledWindow, Stack};
 use std::rc::Rc;
 
 use crate::ui::gtk::machine_control::MachineControlView;
@@ -39,7 +37,7 @@ use gcodekit5_settings::SettingsController;
 use crate::t;
 
 pub struct CamToolsView {
-    pub content: Stack,
+    pub content: Box,
 }
 
 impl CamToolsView {
@@ -65,90 +63,82 @@ impl CamToolsView {
         device_manager: Option<std::sync::Arc<gcodekit5_devicedb::DeviceManager>>,
     ) -> Self {
         let on_generate = Rc::new(on_generate);
-        let stack = Stack::new();
-        stack.set_transition_type(gtk4::StackTransitionType::SlideLeftRight);
 
-        // Dashboard Page
-        let dashboard = Self::create_dashboard(&stack);
-        stack.add_named(&dashboard, Some("dashboard"));
+        // Stack exclusivo para el panel derecho (propiedades de cada herramienta)
+        let tool_stack = Stack::new();
+        tool_stack.set_transition_type(gtk4::StackTransitionType::Crossfade);
 
-        // Tool Pages
+        // Página por defecto cuando no hay selección
+        let empty_box = Box::new(Orientation::Vertical, 12);
+        empty_box.set_valign(Align::Center);
+        empty_box.set_halign(Align::Center);
+        let empty_lbl = Label::new(Some(&t!("Choose a tool from the list to configure it.")));
+        empty_lbl.add_css_class("title-3");
+        empty_box.append(&empty_lbl);
+        tool_stack.add_named(&empty_box, Some("empty"));
+
+        // Instanciar herramientas y añadirlas al tool_stack
         let tabbed_box = TabbedBoxMaker::new(
-            &stack,
+            &tool_stack,
             settings.clone(),
             on_generate.clone(),
             designer_view.clone(),
         );
-        stack.add_named(tabbed_box.widget(), Some("tabbed_box"));
+        tool_stack.add_named(tabbed_box.widget(), Some("tabbed_box"));
 
-        // Placeholders for other tools
-        // Jigsaw Puzzle Tool
-        let jigsaw_tool = JigsawTool::new(&stack, settings.clone(), designer_view.clone());
+        let jigsaw_tool = JigsawTool::new(&tool_stack, settings.clone(), designer_view.clone());
+        tool_stack.add_named(jigsaw_tool.widget(), Some("jigsaw"));
 
-        stack.add_named(jigsaw_tool.widget(), Some("jigsaw"));
+        let bitmap_tool =
+            BitmapEngravingTool::new(&tool_stack, settings.clone(), on_generate.clone());
+        tool_stack.add_named(bitmap_tool.widget(), Some("laser_image"));
 
-        // Bitmap Engraving Tool
-        let bitmap_tool = BitmapEngravingTool::new(&stack, settings.clone(), on_generate.clone());
-        stack.add_named(bitmap_tool.widget(), Some("laser_image"));
-        /*
-                // Vector Engraving Tool
-                let vector_tool = VectorEngravingTool::new(&stack, settings.clone(), on_generate.clone());
-                stack.add_named(vector_tool.widget(), Some("laser_vector"));
-        */
-        // Speeds & Feeds Calculator
-        let feeds_tool = SpeedsFeedsTool::new(&stack, settings.clone(), device_manager);
-        stack.add_named(feeds_tool.widget(), Some("feeds"));
+        let feeds_tool = SpeedsFeedsTool::new(&tool_stack, settings.clone(), device_manager);
+        tool_stack.add_named(feeds_tool.widget(), Some("feeds"));
 
-        // Spoilboard Surfacing
         let surfacing_tool =
-            SpoilboardSurfacingTool::new(&stack, settings.clone(), on_generate.clone());
-        stack.add_named(surfacing_tool.widget(), Some("surfacing"));
+            SpoilboardSurfacingTool::new(&tool_stack, settings.clone(), on_generate.clone());
+        tool_stack.add_named(surfacing_tool.widget(), Some("surfacing"));
 
-        // Spoilboard Grid
-        let grid_tool = SpoilboardGridTool::new(&stack, settings.clone(), on_generate.clone());
-        stack.add_named(grid_tool.widget(), Some("grid"));
+        let grid_tool = SpoilboardGridTool::new(&tool_stack, settings.clone(), on_generate.clone());
+        tool_stack.add_named(grid_tool.widget(), Some("grid"));
 
-        // Gerber Tool
-        let gerber_tool = GerberTool::new(&stack, settings.clone(), on_generate.clone());
-        stack.add_named(gerber_tool.widget(), Some("gerber"));
+        let gerber_tool = GerberTool::new(&tool_stack, settings.clone(), on_generate.clone());
+        tool_stack.add_named(gerber_tool.widget(), Some("gerber"));
 
-        // Drill Press Tool
         let drill_tool = DrillPressTool::new(
-            &stack,
+            &tool_stack,
             settings.clone(),
             machine_control.clone(),
             on_generate.clone(),
         );
-        stack.add_named(drill_tool.widget(), Some("drill_press"));
+        tool_stack.add_named(drill_tool.widget(), Some("drill_press"));
 
-        // Probe Routines Tool
         let probe_tool = ProbeRoutinesTool::new(
-            &stack,
+            &tool_stack,
             settings.clone(),
             machine_control.clone(),
             on_generate.clone(),
         );
-        stack.add_named(probe_tool.widget(), Some("probe_routines"));
+        tool_stack.add_named(probe_tool.widget(), Some("probe_routines"));
 
-        Self { content: stack }
+        // Construir el dashboard pasando el tool_stack como panel derecho
+        let dashboard = Self::create_dashboard(&tool_stack);
+
+        Self { content: dashboard }
     }
 
-    pub fn widget(&self) -> &Stack {
+    pub fn widget(&self) -> &Box {
         &self.content
     }
 
-    fn create_dashboard(stack: &Stack) -> Box {
-        // Compact dashboard: tool list (left) + details panel (right)
-        // with search + category filtering.
-        // Compact dashboard: tool list (left) + details panel (right)
-        // with search + category filtering.
+    fn create_dashboard(tool_stack: &Stack) -> Box {
         #[derive(Clone)]
         struct Tool {
             page: &'static str,
             title: String,
             desc: String,
             icon: &'static str,
-            // Untranslated category id; must match the filter combo's ids.
             category: &'static str,
         }
 
@@ -175,15 +165,6 @@ impl CamToolsView {
                     icon: "camera-photo-symbolic",
                     category: "engraving",
                 },
-                /*
-                                Tool {
-                                    page: "laser_vector",
-                                    title: t!("Laser Vector Engraver"),
-                                    desc: t!("Convert SVG and DXF vector files to G-code"),
-                                    icon: "insert-image-symbolic",
-                                    category: "engraving",
-                                },
-                */
                 Tool {
                     page: "feeds",
                     title: t!("Speeds and Feeds Calculator"),
@@ -242,8 +223,6 @@ impl CamToolsView {
                 };
                 #[allow(unsafe_code)]
                 let idx = unsafe {
-                    // SAFETY: row.data() retrieves a u32 previously stored via
-                    // set_data("camtool-index", ...). Type and key match.
                     row.data::<u32>("camtool-index")
                         .map(|p| *p.as_ref() as usize)
                 };
@@ -270,51 +249,54 @@ impl CamToolsView {
         container.set_hexpand(true);
         container.set_vexpand(true);
 
-        let header = Box::new(Orientation::Vertical, 6);
+        // 1. Título principal arriba (ocupando todo el ancho)
         let title = Label::builder()
             .label("CAM Tools")
             .css_classes(vec!["title-1"])
             .halign(Align::Start)
             .build();
-        header.append(&title);
+        container.append(&title);
 
-        // Toolbar: Search + Category filter
-        let toolbar = Box::new(Orientation::Horizontal, 12);
+        // 2. Cuerpo principal dividido en 2 columnas: Izquierda (fija) + Derecha (flexible)
+        let content_columns = Box::new(Orientation::Horizontal, 16);
+        content_columns.set_hexpand(true);
+        content_columns.set_vexpand(true);
+
+        // --- COLUMNA IZQUIERDA (Buscador + Filtro + Listado con ancho bloqueado) ---
+        let left_column = Box::new(Orientation::Vertical, 10);
+        left_column.set_vexpand(true);
+        left_column.set_hexpand(false); // Bloquea el ancho máximo
+        left_column.set_width_request(360);
+
+        // Toolbar: Search + Category filter (solo dentro de la columna izquierda)
+        let toolbar = Box::new(Orientation::Horizontal, 6);
         toolbar.set_hexpand(true);
 
         let search = gtk4::SearchEntry::builder()
             .placeholder_text("Search tools…")
             .hexpand(true)
+            .width_chars(8)
             .build();
 
         let category = new_text_dropdown();
-        category.append(Some("all"), "All");
-        category.append(Some("generators"), "Generators");
-        category.append(Some("engraving"), "Engraving");
-        category.append(Some("calculators"), "Calculators");
-        category.append(Some("maintenance"), "Maintenance");
+        category.append(Some("all"), &t!("All"));
+        category.append(Some("generators"), &t!("Generators"));
+        category.append(Some("engraving"), &t!("Engraving"));
+        category.append(Some("calculators"), &t!("Calculators"));
+        category.append(Some("maintenance"), &t!("Maintenance"));
         category.set_active_id(Some("all"));
 
         toolbar.append(&search);
         toolbar.append(&category);
-        header.append(&toolbar);
-        container.append(&header);
+        left_column.append(&toolbar);
 
-        // Main: tool list + details.
-        let paned = Paned::new(Orientation::Horizontal);
-        paned.set_hexpand(true);
-        paned.set_vexpand(true);
-
+        // Listado de herramientas
         let list = gtk4::ListBox::new();
         list.add_css_class("boxed-list");
-
-        let tools = get_tools();
 
         for (idx, tool) in get_tools().iter().enumerate() {
             let row = gtk4::ListBoxRow::new();
             row.set_selectable(true);
-            // SAFETY: set_data stores a u32 keyed by "camtool-index". The data
-            // is valid while the row widget exists in the list.
             #[allow(unsafe_code)]
             unsafe {
                 row.set_data("camtool-index", idx as u32);
@@ -335,12 +317,11 @@ impl CamToolsView {
             icon.set_valign(Align::Start);
 
             let v = Box::new(Orientation::Vertical, 2);
-            //            let t = Label::new(Some(tool.title));
             let t = Label::new(Some(&tool.title));
             t.set_xalign(0.0);
+            t.set_wrap(true); // Permite saltar de línea si el título es largo
             t.add_css_class("heading");
 
-            //            let d = Label::new(Some(tool.desc));
             let d = Label::new(Some(&tool.desc));
             d.set_xalign(0.0);
             d.set_wrap(true);
@@ -358,50 +339,31 @@ impl CamToolsView {
         let list_scroller = ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .child(&list)
-            .min_content_width(320)
+            .vexpand(true)
+            .hexpand(true)
             .build();
-        list_scroller.set_vexpand(true);
-        list_scroller.set_hexpand(true);
 
-        let details = Box::new(Orientation::Vertical, 12);
-        details.set_margin_top(12);
-        details.set_margin_bottom(12);
-        details.set_margin_start(12);
-        details.set_margin_end(12);
-        details.set_hexpand(true);
-        details.set_vexpand(true);
+        left_column.append(&list_scroller);
 
-        let details_title = Label::new(Some(&t!("Select a tool")));
-        details_title.set_xalign(0.0);
-        details_title.add_css_class("title-2");
+        // --- COLUMNA DERECHA (Propiedades de cada herramienta) ---
+        let separator = gtk4::Separator::new(Orientation::Vertical);
 
-        let details_desc = Label::new(Some(&t!("Choose a tool from the list to see details.")));
-        details_desc.set_xalign(0.0);
-        details_desc.set_wrap(true);
+        tool_stack.set_hexpand(true);
+        tool_stack.set_vexpand(true);
 
-        let open_btn = Button::with_label(&t!("Open"));
-        open_btn.add_css_class("suggested-action");
-        open_btn.set_sensitive(false);
+        content_columns.append(&left_column);
+        content_columns.append(&separator);
+        content_columns.append(tool_stack);
 
-        details.append(&details_title);
-        details.append(&details_desc);
-        details.append(&open_btn);
+        content_columns.set_width_request(240);
 
-        paned.set_start_child(Some(&list_scroller));
-        paned.set_end_child(Some(&details));
+        container.append(&content_columns);
 
-        // Initial ratio only; user resizing should persist for the session.
-        set_paned_initial_fraction(&paned, 0.45);
-
-        // Selection -> details
+        // Al seleccionar una fila, mostrar directamente su panel de propiedades
         {
-            let details_title = details_title.clone();
-            let details_desc = details_desc.clone();
-            let open_btn = open_btn.clone();
+            let tool_stack = tool_stack.clone();
             list.connect_row_selected(move |_, row| {
                 if let Some(row) = row {
-                    // SAFETY: row.data() retrieves a u32 previously stored via
-                    // set_data("camtool-index", ...). Type and key match.
                     #[allow(unsafe_code)]
                     let idx = unsafe {
                         row.data::<u32>("camtool-index")
@@ -410,52 +372,10 @@ impl CamToolsView {
                     if let Some(idx) = idx
                         && let Some(tool) = get_tools().get(idx)
                     {
-                        details_title.set_text(&tool.title);
-                        details_desc.set_text(&tool.desc);
+                        tool_stack.set_visible_child_name(tool.page);
                     }
-                    open_btn.set_sensitive(true);
                 } else {
-                    details_title.set_text(&t!("Select a tool"));
-                    details_desc.set_text(&t!("Choose a tool from the list to see details."));
-                    open_btn.set_sensitive(false);
-                }
-            });
-        }
-
-        // Open selected tool
-        {
-            let stack_for_click = stack.clone();
-            let list_for_click = list.clone();
-            open_btn.connect_clicked(move |_| {
-                if let Some(row) = list_for_click.selected_row() {
-                    // SAFETY: row.data() retrieves a u32 previously stored via
-                    // set_data("camtool-index", ...). Type and key match.
-                    #[allow(unsafe_code)]
-                    let idx = unsafe {
-                        row.data::<u32>("camtool-index")
-                            .map(|p| *p.as_ref() as usize)
-                    };
-                    if let Some(idx) = idx
-                        && let Some(tool) = get_tools().get(idx)
-                    {
-                        stack_for_click.set_visible_child_name(tool.page);
-                    }
-                }
-            });
-
-            let stack_for_activate = stack.clone();
-            list.connect_row_activated(move |_, row| {
-                // SAFETY: row.data() retrieves a u32 previously stored via
-                // set_data("camtool-index", ...). Type and key match.
-                #[allow(unsafe_code)]
-                let idx = unsafe {
-                    row.data::<u32>("camtool-index")
-                        .map(|p| *p.as_ref() as usize)
-                };
-                if let Some(idx) = idx
-                    && let Some(tool) = tools.get(idx)
-                {
-                    stack_for_activate.set_visible_child_name(tool.page);
+                    tool_stack.set_visible_child_name("empty");
                 }
             });
         }
@@ -473,6 +393,7 @@ impl CamToolsView {
                 );
             });
         }
+
         {
             let list = list.clone();
             let search = search.clone();
@@ -484,8 +405,6 @@ impl CamToolsView {
                 );
             });
         }
-
-        container.append(&paned);
 
         let root = Box::new(Orientation::Vertical, 0);
         root.set_hexpand(true);
@@ -508,7 +427,6 @@ impl CamToolsView {
             .hexpand(true)
             .vexpand(false)
             .build();
-
         let content = Box::new(Orientation::Vertical, 12);
         content.set_margin_top(24);
         content.set_margin_bottom(24);
@@ -516,10 +434,6 @@ impl CamToolsView {
         content.set_margin_end(24);
         content.set_width_request(250);
         content.set_height_request(200);
-
-        // Support loading themed icon names and local resource icons.
-        // If `icon` is a resource path (e.g., `/com/gcodekit5/icons/whatever.svg`),
-        // load it via `Image::from_resource`, otherwise via `Image::from_icon_name`.
         let icon_img = if icon.starts_with('/') {
             Image::from_resource(icon)
         } else {
@@ -527,33 +441,27 @@ impl CamToolsView {
         };
         icon_img.set_pixel_size(64);
         icon_img.add_css_class("accent");
-
         let title_lbl = Label::builder()
             .label(title)
             .css_classes(vec!["heading"])
             .wrap(true)
             .justify(gtk4::Justification::Center)
             .build();
-
         let desc_lbl = Label::builder()
             .label(desc)
             .css_classes(vec!["caption"])
             .wrap(true)
             .justify(gtk4::Justification::Center)
             .build();
-
         content.append(&icon_img);
         content.append(&title_lbl);
         content.append(&desc_lbl);
-
         button.set_child(Some(&content));
-
         let stack_clone = stack.clone();
         let page_name = target_page.to_string();
         button.connect_clicked(move |_| {
             stack_clone.set_visible_child_name(&page_name);
         });
-
         button
     }
 }

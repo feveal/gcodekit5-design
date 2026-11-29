@@ -2969,3 +2969,18 @@ msgstr ""
 msgid "Group N."
 msgstr ""
 
+msgid "Choose a tool from the list to configure it."
+msgstr ""
+
+msgid "Generators"
+msgstr ""
+
+msgid "Engraving"
+msgstr ""
+
+msgid "Calculators"
+msgstr ""
+
+msgid "Maintenance"
+msgstr ""
+
