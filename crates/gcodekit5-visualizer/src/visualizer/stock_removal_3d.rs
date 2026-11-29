@@ -342,6 +342,9 @@ impl HeightMap {
 /// Stock colour (steel grey, opaque).
 const STOCK_COLOR: [f32; 4] = [0.44, 0.50, 0.56, 1.0];
 
+/// Color de las aristas (Azul brillante; usar [0.90, 0.20, 0.20, 1.0] para rojo).
+const STOCK_EDGE_COLOR: [f32; 4] = [0.15, 0.55, 0.95, 1.0];
+
 /// Floats per mesh vertex: position (3), normal (3), colour (4).
 pub const MESH_FLOATS_PER_VERTEX: usize = 10;
 
@@ -1112,5 +1115,86 @@ impl StockSimulator3D {
             }
         }
         Some(mesh)
+    }
+
+    /// Genera los vértices de línea (`GL_LINES`, 7 floats/vértice: xyz + rgba)
+    /// para las aristas del stock en coordenadas de trabajo.
+    pub fn get_edge_lines(&self) -> Vec<f32> {
+        let mut lines = Vec::new();
+        let (cols, rows) = (self.map.cols, self.map.rows);
+        let ox = self.origin_xy.0;
+        let oy = self.origin_xy.1;
+        let oz = self.stock_top_z - self.map.thickness;
+
+        let ex = |c: usize| ox + self.map.edge(c, self.map.size_x);
+        let ey = |r: usize| oy + self.map.edge(r, self.map.size_y);
+        let push_seg = |buf: &mut Vec<f32>, a: [f32; 3], b: [f32; 3]| {
+            buf.extend_from_slice(&a);
+            buf.extend_from_slice(&STOCK_EDGE_COLOR);
+            buf.extend_from_slice(&b);
+            buf.extend_from_slice(&STOCK_EDGE_COLOR);
+        };
+
+        // Aristas a lo largo de Y (fronteras entre columnas b-1 y b)
+        for b in 0..=cols {
+            let x = ex(b);
+            let pair = |r: usize| {
+                (
+                    self.map.solid_height(b as isize - 1, r as isize),
+                    self.map.solid_height(b as isize, r as isize),
+                )
+            };
+            let mut row = 0;
+            while row < rows {
+                let (left, right) = pair(row);
+                let mut end = row + 1;
+                while end < rows && pair(end) == (left, right) {
+                    end += 1;
+                }
+                if left != right {
+                    let (y0, y1) = (ey(row), ey(end));
+                    let z_top = oz + left.max(right);
+                    let z_bot = oz + left.min(right);
+                    // Arista superior (borde del corte)
+                    push_seg(&mut lines, [x, y0, z_top], [x, y1, z_top]);
+                    // Arista inferior (fondo de la cajera)
+                    if z_bot > oz {
+                        push_seg(&mut lines, [x, y0, z_bot], [x, y1, z_bot]);
+                    }
+                }
+                row = end;
+            }
+        }
+
+        // Aristas a lo largo de X (fronteras entre filas b-1 y b)
+        for b in 0..=rows {
+            let y = ey(b);
+            let pair = |c: usize| {
+                (
+                    self.map.solid_height(c as isize, b as isize - 1),
+                    self.map.solid_height(c as isize, b as isize),
+                )
+            };
+            let mut col = 0;
+            while col < cols {
+                let (below, above) = pair(col);
+                let mut end = col + 1;
+                while end < cols && pair(end) == (below, above) {
+                    end += 1;
+                }
+                if below != above {
+                    let (x0, x1) = (ex(col), ex(end));
+                    let z_top = oz + below.max(above);
+                    let z_bot = oz + below.min(above);
+                    push_seg(&mut lines, [x0, y, z_top], [x1, y, z_top]);
+                    if z_bot > oz {
+                        push_seg(&mut lines, [x0, y, z_bot], [x1, y, z_bot]);
+                    }
+                }
+                col = end;
+            }
+        }
+
+        lines
     }
 }

@@ -45,7 +45,7 @@ enum StockSimMessage {
     /// Whole-percent progress (0..=100); sent only when it changes.
     Progress(u8),
     /// Finished: the remaining stock's surface mesh in work coordinates.
-    Done(Vec<f32>),
+   Done(Vec<f32>, Vec<f32>),
     /// The simulator could not be created.
     Failed(String),
 }
@@ -102,8 +102,10 @@ fn run_stock_simulation(
         !cancelled()
     });
     if completed && let Some(mesh) = simulator.get_mesh_cancellable(&cancelled) {
-        let _ = tx.send(StockSimMessage::Done(mesh));
+        let edges = simulator.get_edge_lines();
+        let _ = tx.send(StockSimMessage::Done(mesh, edges));
     }
+
 }
 
 /// Re-run a shown stock removal simulation after a setting it depends on
@@ -204,6 +206,7 @@ pub(crate) struct RendererState {
     bounds_buffers: RenderBuffers,
     stock_removal_shader: Option<StockRemovalShaderProgram>,
     stock_removal_buffers: Option<RenderBuffers>,
+    stock_edge_buffers: Option<RenderBuffers>,
 }
 
 #[derive(Clone)]
@@ -716,6 +719,12 @@ impl GcodeVisualizer {
             .build();
         show_stock_removal.set_visible(enable_stock_removal_3d);
 
+        let show_stock_edges_only = CheckButton::builder()
+            .label(t!("Show Edges Only"))
+            .active(false)
+            .tooltip_text(t!("Hide solid faces and display only the stock edges"))
+            .build();
+
         // Stock configuration
         let stock_width_entry = gtk4::Entry::builder()
             .placeholder_text(t!("Width"))
@@ -830,6 +839,7 @@ impl GcodeVisualizer {
         }
 
         let stock_box = Box::new(Orientation::Vertical, 4);
+        stock_box.append(&show_stock_edges_only);
         {
             let stock_label = Label::new(Some(&t!("Stock")));
             stock_label.add_css_class("caption");
@@ -1148,6 +1158,7 @@ impl GcodeVisualizer {
         let tool_diameter = shared(3.175f32); // Default 1/8" end mill
         let sim_run = shared_none::<std::sync::Arc<std::sync::atomic::AtomicBool>>();
         let stock_removal_mesh = shared_none::<Vec<f32>>();
+        let stock_removal_edges = shared_none::<Vec<f32>>();
         let stock_simulation_3d_pending = shared(false);
 
         // Overlay for floating controls
@@ -1938,6 +1949,11 @@ impl GcodeVisualizer {
             });
         });
 
+        let gl_update = gl_area.clone();
+        show_stock_edges_only.connect_toggled(move |_| {
+            gl_update.queue_render();
+        });
+
         let run_speed_state = run_preview_speed.clone();
         run_speed_combo.connect_changed(move |cb| {
             let speed = match cb.active_id().as_deref() {
@@ -2285,6 +2301,7 @@ impl GcodeVisualizer {
         let stock_xy_reference_stock = stock_xy_reference.clone();
         let sim_run_stock = sim_run.clone();
         let stock_mesh_stock = stock_removal_mesh.clone();
+        let stock_edges_stock = stock_removal_edges.clone();
         let stock_mesh_pending_toggle = stock_simulation_3d_pending.clone();
         let sim_panel_toggle = sim_panel.clone();
         let sim_progress_label_toggle = sim_progress_label.clone();
@@ -2298,6 +2315,7 @@ impl GcodeVisualizer {
                     token.store(true, std::sync::atomic::Ordering::SeqCst);
                 }
                 *stock_mesh_stock.borrow_mut() = None;
+                *stock_edges_stock.borrow_mut() = None;
                 finish_stock_simulation_ui(
                     &sim_panel_toggle,
                     &sim_progress_label_toggle,
@@ -2366,6 +2384,7 @@ impl GcodeVisualizer {
             let checkbox = checkbox.clone();
             let sim_run = sim_run_stock.clone();
             let mesh_ref = stock_mesh_stock.clone();
+            let edges_ref = stock_edges_stock.clone();
             let pending_flag = stock_mesh_pending_toggle.clone();
             let panel = sim_panel_toggle.clone();
             let label = sim_progress_label_toggle.clone();
@@ -2389,8 +2408,9 @@ impl GcodeVisualizer {
                                 );
                             }
                         }
-                        Ok(StockSimMessage::Done(mesh)) => {
+                        Ok(StockSimMessage::Done(mesh, edges)) => {
                             *mesh_ref.borrow_mut() = Some(mesh);
+                            *edges_ref.borrow_mut() = Some(edges);
                             *pending_flag.borrow_mut() = true;
                             *sim_run.borrow_mut() = None;
                             finish_stock_simulation_ui(&panel, &label, sb.as_ref());
@@ -2501,6 +2521,7 @@ impl GcodeVisualizer {
         let preview_pos_3d = preview_pos.clone();
         let device_manager_3d = device_manager.clone();
         let stock_removal_mesh_render = stock_removal_mesh.clone();
+        let stock_removal_edges_render = stock_removal_edges.clone();
         let stock_simulation_3d_pending_render = stock_simulation_3d_pending.clone();
 
         // Capture checkbox states
@@ -2509,7 +2530,6 @@ impl GcodeVisualizer {
         let show_grid_3d = show_grid.clone();
         let show_bounds_3d = show_bounds.clone();
         let show_laser_3d = show_laser.clone();
-        let show_stock_removal_3d = show_stock_removal.clone();
 
         let grid_spacing_mm_render = grid_spacing_mm.clone();
         // Save the last processed value to detect changes.
@@ -2528,6 +2548,9 @@ impl GcodeVisualizer {
                 gl_update.queue_render();
             }
         });
+
+        let show_stock_removal_3d = show_stock_removal.clone();
+        let show_stock_edges_only_3d = show_stock_edges_only.clone();
 
         gl_area.connect_render(move |area, _context| {
             if let Some(err) = area.error() {
@@ -2598,6 +2621,7 @@ impl GcodeVisualizer {
                             bounds_buffers,
                             stock_removal_shader: None,
                             stock_removal_buffers: None,
+                            stock_edge_buffers: None,
                         });
                     }
                     (shader, rapid, cut, grid, axis, tool, bounds) => {
@@ -2739,6 +2763,8 @@ impl GcodeVisualizer {
                             }
                         }
 
+                        let mut rebuild_edges = false;
+
                         // Rebuild mesh when pending or buffers missing
                         if state.stock_removal_buffers.is_none()
                             || *stock_simulation_3d_pending_render.borrow()
@@ -2747,6 +2773,7 @@ impl GcodeVisualizer {
                                 Ok(mut buffers) => {
                                     buffers.update_mesh(mesh_vertices);
                                     state.stock_removal_buffers = Some(buffers);
+                                    rebuild_edges = true;
                                 }
                                 Err(e) => {
                                     tracing::error!(error = %e, "failed to create stock removal mesh buffers")
@@ -2755,8 +2782,9 @@ impl GcodeVisualizer {
                             *stock_simulation_3d_pending_render.borrow_mut() = false;
                         }
 
-                        if let (Some(shader), Some(buffers)) =
-                            (&state.stock_removal_shader, &state.stock_removal_buffers)
+                        if !show_stock_edges_only_3d.is_active()
+                            && let (Some(shader), Some(buffers)) =
+                                (&state.stock_removal_shader, &state.stock_removal_buffers)
                         {
                             // Set render state to opaque solid, remembering the
                             // state later passes expect.
@@ -2841,6 +2869,42 @@ impl GcodeVisualizer {
 
                             shader.unbind();
                         }
+
+                        let stock_edges = stock_removal_edges_render.borrow();
+                        if stock_edges.is_none() {
+                            state.stock_edge_buffers = None;
+                        }
+                        if show_stock_removal_3d.is_active()
+                            && let Some(edge_vertices) = stock_edges.as_ref()
+                        {
+                            if state.stock_edge_buffers.is_none() || rebuild_edges {
+                                if let Ok(mut edge_buf) = RenderBuffers::new(gl.clone(), glow::LINES) {
+                                    edge_buf.update(edge_vertices);
+                                    state.stock_edge_buffers = Some(edge_buf);
+                                }
+                            }
+
+                            if let Some(edge_buf) = &state.stock_edge_buffers {
+                                state.shader.bind();
+                                if let Some(loc) = state.shader.get_uniform_location("uModelViewProjection") {
+                                    // Ligero sesgo en Z (clip space) para evitar z-fighting con la malla gris
+                                    let mut biased_mvp = mvp;
+                                    biased_mvp.z_axis.z -= 0.0005;
+                                    #[allow(unsafe_code)]
+                                    unsafe {
+                                        gl.uniform_matrix_4_f32_slice(
+                                            Some(&loc),
+                                            false,
+                                            &biased_mvp.to_cols_array(),
+                                        );
+                                    }
+                                }
+                                edge_buf.draw();
+                                state.shader.unbind();
+                            }
+                        }
+                        drop(stock_edges);
+
                     } else {
                         debug!("No stock removal mesh available for rendering");
                     }
