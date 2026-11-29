@@ -2876,12 +2876,13 @@ impl GcodeVisualizer {
                         if show_stock_removal_3d.is_active()
                             && let Some(edge_vertices) = stock_edges.as_ref()
                         {
-                            if state.stock_edge_buffers.is_none() || rebuild_edges {
-                                if let Ok(mut edge_buf) = RenderBuffers::new(gl.clone(), glow::LINES) {
-                                    edge_buf.update(edge_vertices);
-                                    state.stock_edge_buffers = Some(edge_buf);
-                                }
+                            if (state.stock_edge_buffers.is_none() || rebuild_edges)
+                                && let Ok(mut edge_buf) = RenderBuffers::new(gl.clone(), glow::LINES)
+                            {
+                                edge_buf.update(edge_vertices);
+                                state.stock_edge_buffers = Some(edge_buf);
                             }
+
 
                             if let Some(edge_buf) = &state.stock_edge_buffers {
                                 state.shader.bind();
