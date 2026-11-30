@@ -6,13 +6,16 @@ use crate::t;
 use crate::ui::gtk::common::dialog_window::DialogWindow;
 use gcodekit5_core::{SharedOption, shared_none};
 use gcodekit5_designer::model::{
-    DesignGear, DesignPath, DesignSprocket, ParametricPathSource, Point, Shape,
+    DesignGear, DesignPath, DesignSprocket, DesignTimingPulley, Point, Shape,
 };
+
 use gcodekit5_designer::parametric_shapes::*;
 use gtk4::prelude::*;
 use gtk4::{Box, FlowBox, Frame, Image, Label, Orientation, ResponseType, ScrolledWindow};
 use std::cell::RefCell;
 use std::rc::Rc;
+
+
 
 /// Fast shape template definition
 #[derive(Clone)]
@@ -48,131 +51,181 @@ pub struct FastShapeGallery {
 }
 
 impl FastShapeGallery {
+
     pub fn new() -> Rc<Self> {
-        let dialog = DialogWindow::new(&t!("Fast Shapes"), true);
-        dialog.set_default_size(600, 400);
+            let dialog = DialogWindow::new(&t!("Fast Shapes"), true);
+            dialog.set_default_size(600, 400);
 
-        dialog.add_button(&t!("Close"), ResponseType::Close);
-        dialog.connect_response(|d, _| d.hide());
+            dialog.add_button(&t!("Close"), ResponseType::Close);
+            dialog.connect_response(|d, _| d.hide());
 
-        let content = Box::new(Orientation::Vertical, 12);
-        content.set_margin_start(12);
-        content.set_margin_end(12);
-        content.set_margin_top(12);
-        content.set_margin_bottom(12);
+            let content = Box::new(Orientation::Vertical, 12);
+            content.set_margin_start(12);
+            content.set_margin_end(12);
+            content.set_margin_top(12);
+            content.set_margin_bottom(12);
 
-        let header = Label::new(Some(&t!("Fast Shape Gallery")));
-        header.add_css_class("title-3");
-        header.set_halign(gtk4::Align::Start);
-        content.append(&header);
+            let header = Label::new(Some(&t!("Fast Shape Gallery")));
+            header.add_css_class("title-3");
+            header.set_halign(gtk4::Align::Start);
+            content.append(&header);
 
-        let description = Label::new(Some(&t!(
-            "Click on a shape to quickly insert it with default parameters."
-        )));
-        description.set_halign(gtk4::Align::Start);
-        description.add_css_class("caption");
-        content.append(&description);
+            let description = Label::new(Some(&t!(
+                "Click on a shape to quickly insert it with default parameters."
+            )));
+            description.set_halign(gtk4::Align::Start);
+            description.add_css_class("caption");
+            content.append(&description);
 
-        let scrolled = ScrolledWindow::builder()
-            .hscrollbar_policy(gtk4::PolicyType::Never)
-            .vscrollbar_policy(gtk4::PolicyType::Automatic)
-            .hexpand(true)
-            .vexpand(true)
-            .build();
+            let scrolled = ScrolledWindow::builder()
+                .hscrollbar_policy(gtk4::PolicyType::Never)
+                .vscrollbar_policy(gtk4::PolicyType::Automatic)
+                .hexpand(true)
+                .vexpand(true)
+                .build();
 
-        let flow_box = FlowBox::builder()
-            .orientation(gtk4::Orientation::Horizontal)
-            .selection_mode(gtk4::SelectionMode::None)
-            .column_spacing(12)
-            .row_spacing(12)
-            .homogeneous(true)
-            .build();
+            let flow_box = FlowBox::builder()
+                .orientation(gtk4::Orientation::Horizontal)
+                .selection_mode(gtk4::SelectionMode::None)
+                .column_spacing(12)
+                .row_spacing(12)
+                .homogeneous(true)
+                .build();
 
-        let mut gallery = Rc::new(Self {
-            dialog: dialog.clone(),
-            templates: Vec::new(),
-            on_shape_selected: shared_none(),
-        });
-
-        // Create templates
-        let templates = Self::create_templates();
-
-        for template in &templates {
-            let item_box = Box::new(Orientation::Vertical, 6);
-            item_box.set_margin_start(8);
-            item_box.set_margin_end(8);
-            item_box.set_margin_top(8);
-            item_box.set_margin_bottom(8);
-
-            // Icon
-            let icon_name = &template.icon_name;
-            let icon = if icon_name.ends_with(".svg") {
-                let resource_path = format!("/com/gcodekit5/icons/{}", icon_name);
-                Image::from_resource(&resource_path)
-            } else {
-                Image::from_icon_name(icon_name)
-            };
-            icon.set_pixel_size(48);
-            item_box.append(&icon);
-
-            // Name
-            let name_label = Label::new(Some(&template.name));
-            name_label.add_css_class("caption-heading");
-            name_label.set_halign(gtk4::Align::Center);
-            item_box.append(&name_label);
-
-            // Description
-            let desc_label = Label::new(Some(&template.description));
-            desc_label.set_halign(gtk4::Align::Center);
-            desc_label.set_wrap(true);
-            desc_label.set_max_width_chars(20);
-            desc_label.add_css_class("caption");
-            item_box.append(&desc_label);
-
-            let frame = Frame::new(None);
-            frame.set_child(Some(&item_box));
-            frame.add_css_class("card");
-
-            let template_clone = template.clone();
-            let dialog_clone = dialog.clone();
-            // GTK callback closure type inherently complex.
-            #[allow(clippy::type_complexity)]
-            let on_shape_selected: std::rc::Weak<
-                RefCell<Option<std::boxed::Box<dyn Fn(Shape) + 'static>>>,
-            > = Rc::downgrade(&gallery.on_shape_selected);
-
-            // Make the frame clickable
-            let gesture = gtk4::GestureClick::new();
-            gesture.connect_pressed(move |_, _, _, _| {
-                // Generate shape at origin (0,0) - designer will handle placement
-                let shape = (template_clone.generator)(Point::new(0.0, 0.0));
-
-                // Call the callback if set
-                if let Some(callback_ref) = on_shape_selected.upgrade()
-                    && let Some(callback) = callback_ref.borrow().as_ref()
-                {
-                    callback(shape);
-                }
-
-                dialog_clone.hide();
+            let mut gallery = Rc::new(Self {
+                dialog: dialog.clone(),
+                templates: Vec::new(),
+                on_shape_selected: shared_none(),
             });
 
-            frame.add_controller(gesture);
-            flow_box.insert(&frame, -1);
+            // Create templates
+            let templates = Self::create_templates();
+
+            for template in &templates {
+                let item_box = Box::new(Orientation::Vertical, 6);
+                item_box.set_margin_start(8);
+                item_box.set_margin_end(8);
+                item_box.set_margin_top(8);
+                item_box.set_margin_bottom(8);
+
+                // Icon
+                let icon_name = &template.icon_name;
+                let icon = if icon_name.ends_with(".svg") {
+                    let resource_path = format!("/com/gcodekit5/icons/{}", icon_name);
+                    Image::from_resource(&resource_path)
+                } else {
+                    Image::from_icon_name(icon_name)
+                };
+                icon.set_pixel_size(48);
+                item_box.append(&icon);
+
+                // Name
+                let name_label = Label::new(Some(&template.name));
+                name_label.add_css_class("caption-heading");
+                name_label.set_halign(gtk4::Align::Center);
+                item_box.append(&name_label);
+
+                // Description
+                let desc_label = Label::new(Some(&template.description));
+                desc_label.set_halign(gtk4::Align::Center);
+                desc_label.set_wrap(true);
+                desc_label.set_max_width_chars(20);
+                desc_label.add_css_class("caption");
+                item_box.append(&desc_label);
+
+                let frame = Frame::new(None);
+                frame.set_child(Some(&item_box));
+                frame.add_css_class("card");
+
+                let template_clone = template.clone();
+                let dialog_clone = dialog.clone();
+                // GTK callback closure type inherently complex.
+                #[allow(clippy::type_complexity)]
+                let on_shape_selected: std::rc::Weak<
+                    RefCell<Option<std::boxed::Box<dyn Fn(Shape) + 'static>>>,
+                > = Rc::downgrade(&gallery.on_shape_selected);
+
+                // Make the frame clickable
+                let frame_clone = frame.clone();
+                let gesture = gtk4::GestureClick::new();
+                gesture.connect_pressed(move |_, _, _, _| {
+                    let is_mechanical = matches!(
+                        template_clone.icon_name.as_str(),
+                        "gear.svg" | "sprocket1.svg" | "timingpulley.svg"
+                    );
+
+                    if is_mechanical
+                        && let Some(err_msg) =
+                            crate::ui::gtk::designer_properties::standards::standards_load_error()
+                    {
+                        let alert = DialogWindow::new(&t!("Error de estándares"), true);
+                        if let Some(root) = frame_clone.root()
+                            && let Ok(win) = root.downcast::<gtk4::Window>()
+                        {
+                            alert.set_transient_for(Some(&win));
+                        }
+                        alert.set_default_size(420, 160);
+                        alert.add_button(&t!("Aceptar"), ResponseType::Ok);
+                        alert.connect_response(|d, _| d.close());
+
+                        let msg_box = Box::new(Orientation::Vertical, 8);
+                        msg_box.set_margin_start(16);
+                        msg_box.set_margin_end(16);
+                        msg_box.set_margin_top(16);
+                        msg_box.set_margin_bottom(16);
+
+                        let title = Label::new(None);
+                        title.set_markup(&format!(
+                            "<b>{}</b>",
+                            t!("No se pueden crear engranajes, piñones ni poleas")
+                        ));
+                        title.set_halign(gtk4::Align::Start);
+                        title.set_wrap(true);
+
+                        let detail = Label::new(Some(&format!(
+                            "El archivo de dimensiones estándar contiene un error:\n\n{}",
+                            err_msg
+                        )));
+                        detail.set_halign(gtk4::Align::Start);
+                        detail.set_wrap(true);
+
+                        msg_box.append(&title);
+                        msg_box.append(&detail);
+                        alert.content_area().append(&msg_box);
+
+                        alert.present();
+                        return;
+                    }
+
+                    // Generate shape at origin (0,0) - designer will handle placement
+                    let shape = (template_clone.generator)(Point::new(0.0, 0.0));
+
+                    // Call the callback if set
+                    if let Some(callback_ref) = on_shape_selected.upgrade()
+                        && let Some(callback) = callback_ref.borrow().as_ref()
+                    {
+                        callback(shape);
+                    }
+
+                    dialog_clone.hide();
+                });
+
+                frame.add_controller(gesture);
+                flow_box.insert(&frame, -1);
+            }
+
+            scrolled.set_child(Some(&flow_box));
+            content.append(&scrolled);
+
+            gallery.dialog.content_area().append(&content);
+
+            // Set templates after dialog is built
+            if let Some(gallery_ref) = Rc::get_mut(&mut gallery) {
+                gallery_ref.templates = templates;
+            }
+
+            gallery
         }
-
-        scrolled.set_child(Some(&flow_box));
-        content.append(&scrolled);
-
-        gallery.dialog.content_area().append(&content);
-
-        // Set templates after dialog is built
-        if let Some(gallery_ref) = Rc::get_mut(&mut gallery) {
-            gallery_ref.templates = templates;
-        }
-
-        gallery
-    }
 
     fn create_templates() -> Vec<FastShapeTemplate> {
         vec![
@@ -199,31 +252,22 @@ impl FastShapeGallery {
                     ))
                 }),
             ),
+
             FastShapeTemplate::new(
                 t!("Timing Pulley"),
-                t!("XL timing belt pulley"),
+                t!("HTD 5M timing belt pulley"),
                 "timingpulley.svg".to_string(),
                 Rc::new(|center| {
-                    let pitch = 5.08;
-                    let teeth = 20;
-                    let belt_width = 9.4;
-                    let hole_radius = 5.0;
-                    let mut path = DesignPath::from_lyon_path(&generate_timing_pulley(
+                    Shape::TimingPulley(DesignTimingPulley::new(
                         center,
-                        pitch,
-                        teeth,
-                        belt_width,
-                        hole_radius,
-                    ));
-                    path.parametric_source = Some(ParametricPathSource::TimingPulley {
-                        pitch,
-                        teeth,
-                        belt_width,
-                        hole_radius,
-                    });
-                    Shape::Path(path)
+                        5.0, // pitch (HTD 5M)
+                        20,  // teeth
+                        9.0, // belt_width estándar
+                        8.0, // hole_diameter
+                    ))
                 }),
             ),
+
             // Structural shapes
             FastShapeTemplate::new(
                 t!("Slot"),

@@ -13,7 +13,7 @@ pub fn generate_spur_gear(
     module: f64,
     teeth: usize,
     pressure_angle_deg: f64,
-    hole_radius: f64,
+    hole_diameter: f64,
 ) -> Path {
     let mut builder = Path::builder();
 
@@ -130,10 +130,10 @@ pub fn generate_spur_gear(
     }
 
     // Add center hole if requested
-    if hole_radius > 0.0 {
+    if hole_diameter > 0.0 {
         builder.add_circle(
             point(center.x as f32, center.y as f32),
-            hole_radius as f32,
+            (hole_diameter / 2.0) as f32,
             lyon::path::Winding::Negative,
         );
     }
@@ -147,7 +147,7 @@ pub fn generate_sprocket(
     pitch: f64,
     teeth: usize,
     roller_diameter: f64,
-    hole_radius: f64,
+    hole_diameter: f64,
 ) -> Path {
     let mut builder = Path::builder();
     let pitch_radius = pitch / (2.0 * (PI / teeth as f64).sin());
@@ -207,10 +207,10 @@ pub fn generate_sprocket(
         builder.close();
     }
 
-    if hole_radius > 0.0 {
+    if hole_diameter > 0.0 {
         builder.add_circle(
             point(center.x as f32, center.y as f32),
-            hole_radius as f32,
+            (hole_diameter / 2.0) as f32,
             lyon::path::Winding::Negative,
         );
     }
@@ -355,7 +355,7 @@ pub fn generate_timing_pulley(
     pitch: f64,
     teeth: usize,
     _belt_width: f64,
-    hole_radius: f64,
+    hole_diameter: f64,
 ) -> Path {
     let mut builder = Path::builder();
 
@@ -410,10 +410,10 @@ pub fn generate_timing_pulley(
         builder.close();
     }
 
-    if hole_radius > 0.0 {
+    if hole_diameter > 0.0 {
         builder.add_circle(
             point(center.x as f32, center.y as f32),
-            hole_radius as f32,
+            (hole_diameter / 2.0) as f32,
             lyon::path::Winding::Negative,
         );
     }
@@ -455,7 +455,7 @@ pub fn generate_l_bracket(
     builder.close();
 
     // Add mounting holes
-    let hole_radius = hole_diameter / 2.0;
+    let hole_diameter = hole_diameter / 2.0;
     let hole_centers = vec![
         Point::new(
             center.x - half_width + thickness / 2.0,
@@ -474,7 +474,7 @@ pub fn generate_l_bracket(
     for hc in hole_centers {
         builder.add_circle(
             point(hc.x as f32, hc.y as f32),
-            hole_radius as f32,
+            hole_diameter as f32,
             lyon::path::Winding::Negative,
         );
     }
@@ -521,7 +521,7 @@ pub fn generate_u_bracket(
     builder.close();
 
     // Add mounting holes
-    let hole_radius = hole_diameter / 2.0;
+    let hole_diameter = hole_diameter / 2.0;
     let hole_centers = vec![
         Point::new(
             center.x - half_length + thickness / 2.0,
@@ -544,7 +544,7 @@ pub fn generate_u_bracket(
     for hc in hole_centers {
         builder.add_circle(
             point(hc.x as f32, hc.y as f32),
-            hole_radius as f32,
+            hole_diameter as f32,
             lyon::path::Winding::Negative,
         );
     }

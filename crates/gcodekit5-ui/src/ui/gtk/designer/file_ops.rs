@@ -1137,6 +1137,14 @@ impl DesignerView {
                                 let transformed_d = transform_svg_path_to_svg_coords(&d, min_y, max_y);
                                 svg.push_str(&format!(r#"<path d="{}" style="{}" />"#, transformed_d, style));
                             }
+
+                            Shape::TimingPulley(tp) => {
+                                let path = tp.render();
+                                let d = gcodekit5_designer::model::DesignPath::from_lyon_path(&path).to_svg_path();
+                                let transformed_d = transform_svg_path_to_svg_coords(&d, min_y, max_y);
+                                svg.push_str(&format!(r#"<path d="{}" style="{}" />"#, transformed_d, style));
+                            }
+
                             Shape::RasterImage(r) => {
                                 let (x1, y1, x2, y2) = r.bounds();
                                 let y1_svg = y_to_svg(y1);

@@ -328,6 +328,16 @@ impl Canvas {
                     ))
                 }
 
+                Shape::TimingPulley(pulley) => {
+                    let center = Point::new(
+                        snapped_x1 + snapped_width / 2.0,
+                        snapped_y1 + snapped_height / 2.0,
+                    );
+                    let mut snapped_pulley = pulley.clone();
+                    snapped_pulley.center = center;
+                    Shape::TimingPulley(snapped_pulley)
+                }
+
                 Shape::RasterImage(_) => {
                     // For raster images, maintain the dimensions
                     Shape::RasterImage(RasterImage::new(
@@ -491,6 +501,25 @@ impl Canvas {
                             ))
                         } else {
                             shape.clone()
+                        }
+                    }
+
+                    ShapeType::TimingPulley => {
+                        if let Shape::TimingPulley(tp) = shape {
+                            let mut cloned = tp.clone();
+                            cloned.center = Point::new(
+                                snapped_x1 + snapped_width / 2.0,
+                                snapped_y1 + snapped_height / 2.0,
+                            );
+                            Shape::TimingPulley(cloned)
+                        } else {
+                            let center = Point::new(
+                                snapped_x1 + snapped_width / 2.0,
+                                snapped_y1 + snapped_height / 2.0,
+                            );
+                            Shape::TimingPulley(crate::model::DesignTimingPulley::new(
+                                center, 2.0, 20, 6.0, 5.0,
+                            ))
                         }
                     }
 

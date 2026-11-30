@@ -3076,3 +3076,18 @@ msgstr "Calculatrices"
 
 msgid "Maintenance"
 msgstr "Maintenance"
+
+msgid "Hole Diameter:"
+msgstr "Diamètre du trou :"
+
+msgid "Chain Standard:"
+msgstr "Norme de chaîne :"
+
+msgid "Belt Profile:"
+msgstr "Profil de courroie :"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Middle-click and drag - Pan"
+msgstr "Clic du milieu et glisser - Cadrage"

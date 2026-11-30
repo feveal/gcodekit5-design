@@ -148,7 +148,7 @@ fn test_gear_mirror_is_a_true_reflection() {
     // Odd tooth count plus a rotation: a 180 degree turn is not a reflection.
     let mut gear = DesignGear::new(Point::new(20.0, 10.0), 2.0, 7);
     gear.rotation = 10.0;
-    gear.hole_radius = 2.0;
+    gear.hole_diameter = 2.0;
     let before = outline_points(&gear.render());
 
     let mut mx = Shape::Gear(gear.clone());

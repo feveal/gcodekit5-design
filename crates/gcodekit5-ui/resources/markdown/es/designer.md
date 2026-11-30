@@ -5,6 +5,17 @@ El diseñador tiene dos modos diferenciados de trabajo: "Laser 2D" y "CNC 3D". S
 En el modo Láser 2D no existe la coordenada Z por lo que está inhabilitada. Este modo se usa principalmente para grabado y corte por láser. En él se puede crear y editar objetos mediante las herramientas propias e importar diseños vectoriales como DXF y SVG. También se pueden importar Imágenes jpg, png etc para el grabado.
 
   <img src="../../help_images/designer.png" alt="Diseñador" width="700">
+  
+## Herramientas
+
+En la esquina superior izquierda se encuentra el panel de herramientas de selección y dibujo. Con ellas se pueden crear rectángulos, círculos, lineas, elipses, triángulos, polígonos, polilineas (cerradas o abiertas) y Texto. Cada una de estas pormas tienen sus propiedades específicas en el panel Inspector de la derecha.
+
+También se pueden crear **"Formas rápidas"** y entre ellas se encuentran; Engranajes, Piñones y Poleas de correa. Estas formas tienen sus propiedades según Norma en el panel, en tamaño, forma de diente, número de dientes y diámetro de agujero. Si el valor del diámetro de agujero es "0" no se dibuja agujero. 
+Si estas formas Standard se modifican mediante los pinzamientos, sus dimensiones ya no se corresponden con el estandar por lo que se desmarca la casilla de "Estandar" y se deshabilita la opción de modificar mediante el panel. Si se marca de nuevo la casilla "Estandar" la forma recupera los valores Estandar.
+
+  <img src="../../help_images/gear.png" alt="Diseñador" width="320">
+  <img src="../../help_images/sprocket.png" alt="Diseñador" width="320">
+  <img src="../../help_images/timing_pulley.png" alt="Diseñador" width="320">
 
 ## Acciones principales en Modo Láser 2D
 - Dibujar primitivas (rectángulos, círculos, líneas, elipses, polilineas, triangulos, Polígonos, Piñones, Engranajes)

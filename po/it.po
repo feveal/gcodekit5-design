@@ -3067,3 +3067,18 @@ msgstr "Calcolatori"
 
 msgid "Maintenance"
 msgstr "Manutenzione"
+
+msgid "Hole Diameter:"
+msgstr "Diametro del foro:"
+
+msgid "Chain Standard:"
+msgstr "Standard catena:"
+
+msgid "Belt Profile:"
+msgstr "Profilo cinghia:"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Middle-click and drag - Pan"
+msgstr "Fai clic sul pulsante centrale e trascina - Inquadratura"

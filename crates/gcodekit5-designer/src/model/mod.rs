@@ -26,6 +26,7 @@ mod polygon;
 mod rectangle;
 mod sprocket;
 mod text;
+mod timing_pulley;
 mod triangle;
 
 pub use circle::DesignCircle;
@@ -38,6 +39,7 @@ pub use polygon::DesignPolygon;
 pub use rectangle::DesignRectangle;
 pub use sprocket::DesignSprocket;
 pub use text::DesignText;
+pub use timing_pulley::DesignTimingPulley;
 pub use triangle::DesignTriangle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -336,6 +338,7 @@ pub enum ShapeType {
     Polygon,
     Gear,
     Sprocket,
+    TimingPulley,
     RasterImage,
 }
 
@@ -351,6 +354,7 @@ pub enum Shape {
     Polygon(DesignPolygon),
     Gear(DesignGear),
     Sprocket(DesignSprocket),
+    TimingPulley(DesignTimingPulley),
     RasterImage(RasterImage),
 }
 
@@ -367,6 +371,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.render(),
             Shape::Gear(s) => s.render(),
             Shape::Sprocket(s) => s.render(),
+            Shape::TimingPulley(s) => s.render(),
             Shape::RasterImage(s) => s.render(),
         }
     }
@@ -383,6 +388,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.as_csg(),
             Shape::Gear(s) => s.as_csg(),
             Shape::Sprocket(s) => s.as_csg(),
+            Shape::TimingPulley(s) => s.as_csg(),
             Shape::RasterImage(s) => s.as_csg(),
         }
     }
@@ -399,6 +405,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.bounds(),
             Shape::Gear(s) => s.bounds(),
             Shape::Sprocket(s) => s.bounds(),
+            Shape::TimingPulley(s) => s.bounds(),
             Shape::RasterImage(s) => s.bounds(),
         }
     }
@@ -415,6 +422,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.transform(t),
             Shape::Gear(s) => s.transform(t),
             Shape::Sprocket(s) => s.transform(t),
+            Shape::TimingPulley(s) => s.transform(t),
             Shape::RasterImage(s) => s.transform(t),
         }
     }
@@ -431,6 +439,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.properties(),
             Shape::Gear(s) => s.properties(),
             Shape::Sprocket(s) => s.properties(),
+            Shape::TimingPulley(s) => s.properties(),
             Shape::RasterImage(s) => s.properties(),
         }
     }
@@ -447,6 +456,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.contains_point(p, tolerance),
             Shape::Gear(s) => s.contains_point(p, tolerance),
             Shape::Sprocket(s) => s.contains_point(p, tolerance),
+            Shape::TimingPulley(s) => s.contains_point(p, tolerance),
             Shape::RasterImage(s) => s.contains_point(p, tolerance),
         }
     }
@@ -463,6 +473,7 @@ impl DesignerShape for Shape {
             Shape::Polygon(s) => s.resize(handle, dx, dy),
             Shape::Gear(s) => s.resize(handle, dx, dy),
             Shape::Sprocket(s) => s.resize(handle, dx, dy),
+            Shape::TimingPulley(s) => s.resize(handle, dx, dy),
             Shape::RasterImage(s) => s.resize(handle, dx, dy),
         }
     }
@@ -481,6 +492,7 @@ impl Shape {
             Shape::Polygon(_) => ShapeType::Polygon,
             Shape::Gear(_) => ShapeType::Gear,
             Shape::Sprocket(_) => ShapeType::Sprocket,
+            Shape::TimingPulley(_) => ShapeType::TimingPulley,
             Shape::RasterImage(_) => ShapeType::RasterImage,
         }
     }
@@ -498,6 +510,7 @@ impl Shape {
             Shape::Polygon(s) => s.rotation,
             Shape::Gear(s) => s.rotation,
             Shape::Sprocket(s) => s.rotation,
+            Shape::TimingPulley(s) => s.rotation,
             Shape::RasterImage(s) => s.rotation,
         }
     }
@@ -514,6 +527,7 @@ impl Shape {
             Shape::Polygon(s) => s,
             Shape::Gear(s) => s,
             Shape::Sprocket(s) => s,
+            Shape::TimingPulley(s) => s,
             Shape::RasterImage(s) => s,
         }
     }
@@ -532,6 +546,7 @@ impl Shape {
                 Shape::Polygon(s) => s.rotation,
                 Shape::Gear(s) => s.rotation,
                 Shape::Sprocket(s) => s.rotation,
+                Shape::TimingPulley(s) => s.rotation,
                 Shape::RasterImage(s) => s.rotation,
             },
             closed: false,
@@ -601,24 +616,52 @@ fn normalize_degrees(angle: f64) -> f64 {
     if a.abs() < 1e-9 { 0.0 } else { a }
 }
 
-/// Builds the render transform `R(rotation) · F` about `center` for a parametric
-/// shape, where `F` mirrors across the vertical axis through `center` when
-/// `mirrored` is set. Returns `None` when the transform is the identity.
+/// Builds the render transform `R(rotation) · S(scale) · F` about `center` for a
+/// parametric shape, where `F` mirrors across the vertical axis through `center` when
+/// `mirrored` is set and `S` scales uniformly. Returns `None` when the transform is
+/// the identity.
 pub(crate) fn parametric_render_transform(
     center: Point,
     rotation: f64,
     mirrored: bool,
+    scale: f64,
 ) -> Option<Transform> {
-    if rotation.abs() <= 1e-6 && !mirrored {
+    if rotation.abs() <= 1e-6 && !mirrored && (scale - 1.0).abs() <= 1e-9 {
         return None;
     }
-    let sx = if mirrored { -1.0 } else { 1.0 };
+    let sx = if mirrored { -scale } else { scale };
     Some(
         Transform::translation(-center.x as f32, -center.y as f32)
-            .then_scale(sx, 1.0)
+            .then_scale(sx as f32, scale as f32)
             .then_rotate(lyon::math::Angle::radians(rotation.to_radians() as f32))
             .then_translate(lyon::math::vector(center.x as f32, center.y as f32)),
     )
+}
+
+/// Default for the `standard` flag of parametric shapes (serde helper).
+pub(crate) fn default_standard() -> bool {
+    true
+}
+
+/// Default for the `scale` factor of parametric shapes (serde helper).
+pub(crate) fn default_scale() -> f64 {
+    1.0
+}
+
+/// Applies a uniform scale `factor` to a parametric shape's render scale.
+///
+/// The shape keeps its standard parameters; only the render scale changes, so the
+/// standard geometry can be recovered. A factor other than 1 clears `standard`.
+///
+/// # Arguments
+/// * `scale` - Current render scale, updated in place.
+/// * `standard` - Standard flag, cleared when the scale changes.
+/// * `factor` - Uniform scale factor to apply.
+pub fn scale_parametric(scale: &mut f64, standard: &mut bool, factor: f64) {
+    if (factor - 1.0).abs() > 1e-9 {
+        *scale *= factor;
+        *standard = false;
+    }
 }
 
 /// Angle in degrees between consecutive items of a circular array.

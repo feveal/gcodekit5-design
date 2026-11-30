@@ -2,7 +2,7 @@
 
 use super::*;
 use gcodekit5_designer::designer_state::MachineMode;
-use gcodekit5_designer::model::{ParametricPathSource, ToolOffsetMode};
+use gcodekit5_designer::model::ToolOffsetMode;
 
 /// Resumen de los parámetros láser de N shapes seleccionados.
 /// Cada campo es `Some(v)` si todos coinciden en `v`, `None` si difieren.
@@ -190,6 +190,7 @@ impl PropertiesPanel {
                     Shape::Text(t) => Some(t.laser_params),
                     Shape::Gear(g) => Some(g.laser_params),
                     Shape::Sprocket(s) => Some(s.laser_params),
+                    Shape::TimingPulley(tp) => Some(tp.laser_params),
                     Shape::RasterImage(_) => None,
                 };
 
@@ -234,6 +235,7 @@ impl PropertiesPanel {
                         Shape::Text(t) => Some(t.laser_params),
                         Shape::Gear(g) => Some(g.laser_params),
                         Shape::Sprocket(s) => Some(s.laser_params),
+                        Shape::TimingPulley(s) => Some(s.laser_params),
                         Shape::RasterImage(_) => None,
                     })
                     .collect();
@@ -443,6 +445,7 @@ impl PropertiesPanel {
             self.gear_frame.set_visible(false);
             self.sprocket_frame.set_visible(false);
             self.timing_pulley_frame.set_visible(false);
+            self.standard_check.set_visible(false);
             self.path_frame.set_visible(false);
             self.cam_frame.set_visible(false);
             self.ops_frame.set_visible(false);
@@ -632,6 +635,7 @@ impl PropertiesPanel {
             // re-enables the relevant ones.
             self.image_engraving_frame.set_visible(false);
             self.path_frame.set_visible(false);
+            self.standard_check.set_visible(false);
             // --- Object Center
             let (x1, y1, x2, y2) = shape.bounds();
             let center_x = (x1 + x2) / 2.0;
@@ -813,6 +817,7 @@ impl PropertiesPanel {
                     self.rotation_entry.set_sensitive(true);
                     self.height_entry.set_sensitive(false);
                 }
+
                 Shape::Gear(g) => {
                     self.size_frame.set_visible(false);
                     self.corner_frame.set_visible(false);
@@ -822,11 +827,22 @@ impl PropertiesPanel {
                     self.sprocket_frame.set_visible(false);
                     self.timing_pulley_frame.set_visible(false);
                     self.path_frame.set_visible(false);
-                    self.gear_module_entry.set_text(&format!("{:.2}", g.module));
+
+                    self.show_standard_check(&self.gear_frame, g.standard);
+                    self.gear_module_combo.set_sensitive(g.standard);
+                    self.gear_teeth_entry.set_sensitive(g.standard);
+                    self.gear_pressure_angle_combo.set_sensitive(g.standard);
+                    self.gear_hole_diameter_entry.set_sensitive(g.standard);
+                    if !*self.has_focus.borrow() {
+                        self.gear_hole_diameter_entry
+                            .set_text(&format!("{:.2}", g.hole_diameter));
+                    }
+                    self.gear_module_combo
+                        .set_active_id(Some(&g.module.to_string()));
                     self.gear_teeth_entry.set_text(&g.teeth.to_string());
-                    // Ahora pressure_angle_deg ya está en grados
-                    self.gear_pressure_angle_entry
-                        .set_text(&format!("{:.1}", g.pressure_angle_deg));
+                    self.gear_pressure_angle_combo
+                        .set_active_id(Some(&g.pressure_angle_deg.to_string()));
+
                     self.rotation_entry.set_text("0.0");
                     self.rot_frame.set_visible(false);
                 }
@@ -839,11 +855,72 @@ impl PropertiesPanel {
                     self.sprocket_frame.set_visible(true);
                     self.timing_pulley_frame.set_visible(false);
                     self.path_frame.set_visible(false);
-                    self.sprocket_pitch_entry
-                        .set_text(&format!("{:.2}", s.pitch));
+
+                    self.show_standard_check(&self.sprocket_frame, s.standard);
+                    self.sprocket_std_combo.set_sensitive(s.standard);
+                    self.sprocket_teeth_entry.set_sensitive(s.standard);
+                    self.sprocket_hole_diameter_entry.set_sensitive(s.standard);
+                    if !*self.has_focus.borrow() {
+                        self.sprocket_hole_diameter_entry
+                            .set_text(&format!("{:.2}", s.hole_diameter));
+                    }
+                    if let Some(std_sp) = get_standards()
+                        .sprockets
+                        .iter()
+                        .find(|sp| {
+                            (sp.pitch - s.pitch).abs() < 0.01
+                                && (sp.roller_diameter - s.roller_diameter).abs() < 0.05
+                        })
+                        .or_else(|| {
+                            get_standards()
+                                .sprockets
+                                .iter()
+                                .find(|sp| (sp.pitch - s.pitch).abs() < 0.01)
+                        })
+                    {
+                        self.sprocket_std_combo.set_active_id(Some(&std_sp.id));
+                    }
                     self.sprocket_teeth_entry.set_text(&s.teeth.to_string());
-                    self.sprocket_roller_diameter_entry
-                        .set_text(&format!("{:.2}", s.roller_diameter));
+                    self.sprocket_roller_value_label
+                        .set_text(&format!("{:.2} mm", s.roller_diameter));
+
+                    self.rotation_entry.set_text("0.0");
+                    self.rot_frame.set_visible(false);
+                }
+
+                Shape::TimingPulley(tp) => {
+                    self.size_frame.set_visible(false);
+                    self.corner_frame.set_visible(false);
+                    self.text_frame.set_visible(false);
+                    self.polygon_frame.set_visible(false);
+                    self.gear_frame.set_visible(false);
+                    self.sprocket_frame.set_visible(false);
+                    self.timing_pulley_frame.set_visible(true);
+                    self.path_frame.set_visible(false);
+
+                    self.show_standard_check(&self.timing_pulley_frame, tp.standard);
+                    self.timing_pulley_profile_combo.set_sensitive(tp.standard);
+                    self.timing_pulley_teeth_entry.set_sensitive(tp.standard);
+                    self.timing_pulley_hole_diameter_entry
+                        .set_sensitive(tp.standard);
+                    if let Some(profile) = get_standards()
+                        .timing_pulleys
+                        .iter()
+                        .find(|prof| (prof.pitch - tp.pitch).abs() < 0.01)
+                        && self.timing_pulley_profile_combo.active_id().as_deref()
+                            != Some(profile.id.as_str())
+                    {
+                        self.timing_pulley_profile_combo
+                            .set_active_id(Some(&profile.id));
+                    }
+
+                    if !*self.has_focus.borrow() {
+                        self.timing_pulley_teeth_entry
+                            .set_text(&tp.teeth.to_string());
+                        self.timing_pulley_hole_diameter_entry
+                            .set_text(&format!("{:.2}", tp.hole_diameter));
+                    }
+
                     self.rotation_entry.set_text("0.0");
                     self.rot_frame.set_visible(false);
                 }
@@ -856,22 +933,13 @@ impl PropertiesPanel {
                     self.set_entry_text_if_changed(&self.width_entry, (x2 - x1) as f32, system);
                     self.set_entry_text_if_changed(&self.height_entry, (y2 - y1) as f32, system);
 
-                    let timing_params = match &p.parametric_source {
-                        Some(ParametricPathSource::TimingPulley {
-                            pitch,
-                            teeth,
-                            belt_width,
-                            hole_radius,
-                        }) => Some((*pitch, *teeth, *belt_width, *hole_radius)),
-                        _ => None,
-                    };
-                    let is_timing_pulley = timing_params.is_some();
+                    //                    let is_timing_pulley = timing_params.is_some();
 
-                    self.size_frame.set_visible(!is_timing_pulley);
-                    self.rot_frame.set_visible(!is_timing_pulley);
-                    self.corner_frame.set_visible(!is_timing_pulley);
-                    self.path_frame.set_visible(!is_timing_pulley);
-                    self.timing_pulley_frame.set_visible(is_timing_pulley);
+                    self.size_frame.set_visible(true);
+                    self.rot_frame.set_visible(true);
+                    self.corner_frame.set_visible(true);
+                    self.path_frame.set_visible(true);
+                    self.timing_pulley_frame.set_visible(false);
 
                     self.set_entry_text_if_changed(
                         &self.corner_radius_entry,
@@ -885,16 +953,6 @@ impl PropertiesPanel {
                     self.gear_frame.set_visible(false);
                     self.sprocket_frame.set_visible(false);
                     self.path_closed_check.set_active(p.closed);
-
-                    if let Some((pitch, teeth, belt_width, hole_radius)) = timing_params {
-                        self.timing_pulley_pitch_entry
-                            .set_text(&format!("{:.2}", pitch));
-                        self.timing_pulley_teeth_entry.set_text(&teeth.to_string());
-                        self.timing_pulley_belt_width_entry
-                            .set_text(&format!("{:.2}", belt_width));
-                        self.timing_pulley_hole_radius_entry
-                            .set_text(&format!("{:.2}", hole_radius));
-                    }
 
                     // No edit X Y
                     self.pos_x_entry.set_sensitive(true);
@@ -967,6 +1025,7 @@ impl PropertiesPanel {
             self.sprocket_frame.set_visible(false);
             self.timing_pulley_frame.set_visible(false);
             self.path_frame.set_visible(false);
+            self.standard_check.set_visible(false);
             self.image_engraving_frame.set_visible(false);
 
             // Calculate bounding box of all selected shapes
@@ -1010,6 +1069,24 @@ impl PropertiesPanel {
         }
     }
 
+    /// Shows the "Standard" check for the selected gear, sprocket or timing pulley.
+    ///
+    /// The check is ticked and locked while the shape is standard; it becomes
+    /// available (and unticked) once the shape was scaled by hand.
+    fn show_standard_check(&self, frame: &Frame, standard: bool) {
+        if let Some(row) = frame.label_widget().and_downcast::<gtk4::Box>()
+            && self.standard_check.parent().as_ref() != Some(row.upcast_ref())
+        {
+            if let Some(old) = self.standard_check.parent().and_downcast::<gtk4::Box>() {
+                old.remove(&self.standard_check);
+            }
+            row.append(&self.standard_check);
+        }
+        self.standard_check.set_visible(true);
+        self.standard_check.set_active(standard);
+        self.standard_check.set_sensitive(!standard);
+    }
+
     pub(crate) fn setup_focus_tracking(&self) {
         // Track focus for all entries to prevent updates while user is editing
         let entries = vec![
@@ -1026,16 +1103,12 @@ impl PropertiesPanel {
             &self.ramp_angle_entry,
             &self.raster_fill_entry,
             &self.sides_entry,
-            &self.gear_module_entry,
             &self.gear_teeth_entry,
-            &self.gear_pressure_angle_entry,
-            &self.sprocket_pitch_entry,
             &self.sprocket_teeth_entry,
-            &self.sprocket_roller_diameter_entry,
-            &self.timing_pulley_pitch_entry,
+            &self.gear_hole_diameter_entry,
+            &self.sprocket_hole_diameter_entry,
             &self.timing_pulley_teeth_entry,
-            &self.timing_pulley_belt_width_entry,
-            &self.timing_pulley_hole_radius_entry,
+            &self.timing_pulley_hole_diameter_entry,
             &self.offset_entry,
             &self.chamfer_entry,
             &self.image_feed_rate_entry,
@@ -1043,7 +1116,6 @@ impl PropertiesPanel {
             &self.image_min_power_entry,
             &self.image_max_power_entry,
             &self.image_ppi_entry,
-            // ---
             &self.laser_feed_rate_entry,
             &self.laser_power_entry,
             &self.laser_passes_entry,

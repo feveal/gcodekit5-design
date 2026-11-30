@@ -7,7 +7,10 @@
 
 mod builders;
 mod handlers;
+pub mod standards;
 mod update;
+
+pub use standards::get_standards;
 
 use crate::t;
 use crate::ui::gtk::common::text_dropdown::TextDropDownExt;
@@ -86,24 +89,28 @@ pub struct PropertiesPanel {
     pub(crate) path_frame: Frame,
     pub(crate) path_closed_check: CheckButton,
 
+    // Standard toggle shared by gear, sprocket and timing pulley
+    pub(crate) standard_check: CheckButton,
+
     // Gear widgets
     pub(crate) gear_frame: Frame,
-    pub(crate) gear_module_entry: Entry,
+    pub(crate) gear_module_combo: DropDown,
     pub(crate) gear_teeth_entry: Entry,
-    pub(crate) gear_pressure_angle_entry: Entry,
+    pub(crate) gear_pressure_angle_combo: DropDown,
+    pub(crate) gear_hole_diameter_entry: Entry,
 
     // Sprocket widgets
     pub(crate) sprocket_frame: Frame,
-    pub(crate) sprocket_pitch_entry: Entry,
+    pub(crate) sprocket_std_combo: DropDown,
     pub(crate) sprocket_teeth_entry: Entry,
-    pub(crate) sprocket_roller_diameter_entry: Entry,
+    pub(crate) sprocket_roller_value_label: Label,
+    pub(crate) sprocket_hole_diameter_entry: Entry,
 
     // Timing pulley widgets
     pub(crate) timing_pulley_frame: Frame,
-    pub(crate) timing_pulley_pitch_entry: Entry,
+    pub(crate) timing_pulley_profile_combo: DropDown,
     pub(crate) timing_pulley_teeth_entry: Entry,
-    pub(crate) timing_pulley_belt_width_entry: Entry,
-    pub(crate) timing_pulley_hole_radius_entry: Entry,
+    pub(crate) timing_pulley_hole_diameter_entry: Entry,
 
     // CAM widgets
     pub(crate) cam_use_global_check: CheckButton,
@@ -169,12 +176,6 @@ pub struct PropertiesPanel {
 
 impl PropertiesPanel {
     /// Create a new properties panel.
-    ///
-    /// # Arguments
-    /// * `state` - Designer state whose selection the panel edits.
-    /// * `settings` - Saved settings; only read for the initial measurement system.
-    ///   Later changes must be passed in with [`PropertiesPanel::set_measurement_system`].
-    /// * `preview_shapes` - Shapes the canvas draws as a live effect preview.
     pub fn new(
         state: Shared<DesignerState>,
         settings: Shared<SettingsPersistence>,
@@ -259,24 +260,31 @@ impl PropertiesPanel {
         let (path_frame, path_closed_check) = Self::build_path_section();
         content.append(&path_frame);
 
-        let (gear_frame, gear_module_entry, gear_teeth_entry, gear_pressure_angle_entry) =
-            Self::build_gear_section();
+        let standard_check = Self::build_standard_check();
+
+        let (
+            gear_frame,
+            gear_module_combo,
+            gear_teeth_entry,
+            gear_pressure_angle_combo,
+            gear_hole_diameter_entry,
+        ) = Self::build_gear_section();
         content.append(&gear_frame);
 
         let (
             sprocket_frame,
-            sprocket_pitch_entry,
+            sprocket_std_combo,
             sprocket_teeth_entry,
-            sprocket_roller_diameter_entry,
+            sprocket_roller_value_label,
+            sprocket_hole_diameter_entry,
         ) = Self::build_sprocket_section();
         content.append(&sprocket_frame);
 
         let (
             timing_pulley_frame,
-            timing_pulley_pitch_entry,
+            timing_pulley_profile_combo,
             timing_pulley_teeth_entry,
-            timing_pulley_belt_width_entry,
-            timing_pulley_hole_radius_entry,
+            timing_pulley_hole_diameter_entry,
         ) = Self::build_timing_pulley_section();
         content.append(&timing_pulley_frame);
 
@@ -301,7 +309,6 @@ impl PropertiesPanel {
             cam_external_check,
         ) = Self::build_cam_section();
         content.append(&cam_frame);
-
         let (
             image_engraving_frame,
             image_feed_rate_entry,
@@ -316,16 +323,13 @@ impl PropertiesPanel {
             image_halftone_threshold_entry,
         ) = Self::build_image_engraving_section();
         content.append(&image_engraving_frame);
-
         // Empty state message
         let empty_label = Label::new(Some(&t!("Select a shape to edit its properties")));
         empty_label.add_css_class("dim-label");
         empty_label.set_wrap(true);
         empty_label.set_margin_top(24);
         content.append(&empty_label);
-
         scrolled.set_child(Some(&content));
-
         let (
             laser_override_frame,
             laser_use_global_check,
@@ -334,7 +338,6 @@ impl PropertiesPanel {
             laser_passes_entry,
         ) = Self::build_laser_override_section();
         content.append(&laser_override_frame);
-
         let panel = Rc::new(Self {
             widget: scrolled,
             state: state.clone(),
@@ -369,16 +372,18 @@ impl PropertiesPanel {
             sides_entry,
             path_frame,
             path_closed_check,
-            gear_module_entry,
+            standard_check,
+            gear_module_combo,
             gear_teeth_entry,
-            gear_pressure_angle_entry,
-            sprocket_pitch_entry,
+            gear_pressure_angle_combo,
+            gear_hole_diameter_entry,
+            sprocket_std_combo,
             sprocket_teeth_entry,
-            sprocket_roller_diameter_entry,
-            timing_pulley_pitch_entry,
+            sprocket_roller_value_label,
+            sprocket_hole_diameter_entry,
+            timing_pulley_profile_combo,
             timing_pulley_teeth_entry,
-            timing_pulley_belt_width_entry,
-            timing_pulley_hole_radius_entry,
+            timing_pulley_hole_diameter_entry,
             cam_use_global_check,
             op_type_combo,
             step_down_entry,
@@ -386,14 +391,11 @@ impl PropertiesPanel {
             ramp_angle_entry,
             strategy_combo,
             raster_fill_entry,
-
             cam_center_check,
             cam_internal_check,
             cam_external_check,
-
             offset_entry,
             chamfer_entry,
-
             image_engraving_frame,
             image_feed_rate_entry,
             image_travel_rate_entry,
@@ -410,7 +412,6 @@ impl PropertiesPanel {
             laser_feed_rate_entry,
             laser_power_entry,
             laser_passes_entry,
-
             header,
             x_unit_label,
             y_unit_label,
@@ -432,15 +433,10 @@ impl PropertiesPanel {
             has_focus: shared(bool::default()),
             aspect_ratio: shared(1.0),
         });
-
         // Connect value change handlers
         panel.setup_handlers();
         // Setup focus tracking for all spin buttons
         panel.setup_focus_tracking();
-
-        // Refreshes CAM sensitivity when toggling "Use global values".
-        // It connects AFTER setup_handlers so that the handler which updates
-        // the state runs first; here, we only recalculate set_sensitive.
         {
             let panel_weak = Rc::downgrade(&panel);
             let updating = panel.updating.clone();
@@ -453,10 +449,8 @@ impl PropertiesPanel {
                 }
             });
         }
-
         panel
     }
-
     /// Set the callback to redraw the canvas.
     pub fn set_redraw_callback<F>(&self, callback: F)
     where
@@ -464,7 +458,6 @@ impl PropertiesPanel {
     {
         *self.redraw_callback.borrow_mut() = Some(Rc::new(callback));
     }
-
     /// Setup all property change handlers using modular handler functions.
     fn setup_handlers(&self) {
         // Dimension handlers (all apply on Enter / focus-out)
@@ -485,7 +478,6 @@ impl PropertiesPanel {
         handlers::dimensions::setup_position_z_handler(&self.pos_z_entry, &dims);
         handlers::dimensions::setup_size_handlers(&dims);
         handlers::dimensions::setup_lock_aspect_handler(&dims);
-
         // Geometry handlers
         handlers::geometry::setup_rotation_handler(
             &self.rotation_entry,
@@ -494,7 +486,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::geometry::setup_corner_radius_handler(
             &self.corner_radius_entry,
             self.state.clone(),
@@ -503,14 +494,12 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::geometry::setup_is_slot_handler(
             &self.is_slot_check,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         handlers::geometry::setup_sides_handler(
             &self.sides_entry,
             self.state.clone(),
@@ -524,7 +513,6 @@ impl PropertiesPanel {
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         // Text handlers
         handlers::text::setup_text_content_handler(
             &self.text_entry,
@@ -533,7 +521,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::text::setup_font_size_handler(
             &self.font_size_entry,
             self.state.clone(),
@@ -541,7 +528,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::text::setup_font_family_handler(
             &self.font_family_combo,
             &self.font_bold_check,
@@ -550,7 +536,6 @@ impl PropertiesPanel {
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         handlers::text::setup_font_bold_handler(
             &self.font_bold_check,
             &self.font_family_combo,
@@ -559,7 +544,6 @@ impl PropertiesPanel {
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         handlers::text::setup_font_italic_handler(
             &self.font_italic_check,
             &self.font_family_combo,
@@ -568,20 +552,17 @@ impl PropertiesPanel {
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         // CAM handlers
         handlers::cam::setup_cam_use_global_handler(
             &self.cam_use_global_check,
             self.state.clone(),
             self.updating.clone(),
         );
-
         handlers::cam::setup_operation_type_handler(
             &self.op_type_combo,
             self.state.clone(),
             self.updating.clone(),
         );
-
         handlers::cam::setup_step_down_handler(
             &self.step_down_entry,
             self.state.clone(),
@@ -590,7 +571,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::cam::setup_step_in_handler(
             &self.step_in_entry,
             self.state.clone(),
@@ -599,7 +579,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::cam::setup_raster_fill_handler(
             &self.raster_fill_entry,
             self.state.clone(),
@@ -607,7 +586,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::cam::setup_ramp_angle_handler(
             &self.ramp_angle_entry,
             self.state.clone(),
@@ -615,22 +593,24 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::cam::setup_strategy_handler(
             &self.strategy_combo,
             self.state.clone(),
             self.updating.clone(),
         );
-
         // Gear/Sprocket handlers
-        handlers::gear_sprocket::setup_gear_module_handler(
-            &self.gear_module_entry,
+        handlers::gear_sprocket::setup_standard_handler(
+            &self.standard_check,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
-            self.has_focus.clone(),
         );
-
+        handlers::gear_sprocket::setup_gear_module_handler(
+            &self.gear_module_combo,
+            self.state.clone(),
+            self.redraw_callback.clone(),
+            self.updating.clone(),
+        );
         handlers::gear_sprocket::setup_gear_teeth_handler(
             &self.gear_teeth_entry,
             self.state.clone(),
@@ -638,24 +618,19 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::gear_sprocket::setup_gear_pressure_angle_handler(
-            &self.gear_pressure_angle_entry,
+            &self.gear_pressure_angle_combo,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
-            self.has_focus.clone(),
         );
-
         handlers::gear_sprocket::setup_sprocket_pitch_handler(
-            &self.sprocket_pitch_entry,
-            &self.sprocket_roller_diameter_entry,
+            &self.sprocket_std_combo,
+            &self.sprocket_roller_value_label,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
-            self.has_focus.clone(),
         );
-
         handlers::gear_sprocket::setup_sprocket_teeth_handler(
             &self.sprocket_teeth_entry,
             self.state.clone(),
@@ -663,23 +638,28 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
-        handlers::gear_sprocket::setup_sprocket_roller_diameter_handler(
-            &self.sprocket_roller_diameter_entry,
+        handlers::gear_sprocket::setup_hole_diameter_handler(
+            &self.gear_hole_diameter_entry,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
             self.has_focus.clone(),
+            DesignerState::set_selected_gear_hole_diameter,
         );
-
+        handlers::gear_sprocket::setup_hole_diameter_handler(
+            &self.sprocket_hole_diameter_entry,
+            self.state.clone(),
+            self.redraw_callback.clone(),
+            self.updating.clone(),
+            self.has_focus.clone(),
+            DesignerState::set_selected_sprocket_hole_diameter,
+        );
         handlers::gear_sprocket::setup_timing_pulley_pitch_handler(
-            &self.timing_pulley_pitch_entry,
+            &self.timing_pulley_profile_combo,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
-            self.has_focus.clone(),
         );
-
         handlers::gear_sprocket::setup_timing_pulley_teeth_handler(
             &self.timing_pulley_teeth_entry,
             self.state.clone(),
@@ -688,22 +668,13 @@ impl PropertiesPanel {
             self.has_focus.clone(),
         );
 
-        handlers::gear_sprocket::setup_timing_pulley_belt_width_handler(
-            &self.timing_pulley_belt_width_entry,
+        handlers::gear_sprocket::setup_timing_pulley_hole_diameter_handler(
+            &self.timing_pulley_hole_diameter_entry,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
-        handlers::gear_sprocket::setup_timing_pulley_hole_radius_handler(
-            &self.timing_pulley_hole_radius_entry,
-            self.state.clone(),
-            self.redraw_callback.clone(),
-            self.updating.clone(),
-            self.has_focus.clone(),
-        );
-
         // Effects handlers
         handlers::effects::setup_offset_handler(
             &self.offset_entry,
@@ -714,7 +685,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::effects::setup_chamfer_handler(
             &self.chamfer_entry,
             self.state.clone(),
@@ -724,7 +694,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         // Image engraving handlers
         handlers::image::setup_feed_rate_handler(
             &self.image_feed_rate_entry,
@@ -733,7 +702,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::image::setup_travel_rate_handler(
             &self.image_travel_rate_entry,
             self.state.clone(),
@@ -741,7 +709,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::image::setup_min_power_handler(
             &self.image_min_power_entry,
             self.state.clone(),
@@ -749,7 +716,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::image::setup_max_power_handler(
             &self.image_max_power_entry,
             self.state.clone(),
@@ -757,7 +723,6 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::image::setup_ppi_handler(
             &self.image_ppi_entry,
             self.state.clone(),
@@ -765,21 +730,18 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
-
         handlers::image::setup_scan_direction_handler(
             &self.image_scan_direction_combo,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         handlers::image::setup_bidirectional_handler(
             &self.image_bidirectional_check,
             self.state.clone(),
             self.redraw_callback.clone(),
             self.updating.clone(),
         );
-
         handlers::image::setup_invert_handler(
             &self.image_invert_check,
             self.state.clone(),
@@ -801,7 +763,6 @@ impl PropertiesPanel {
         );
         // Laser override handlers
         handlers::laser_override::setup_laser_override_handlers(self);
-
         // Tool Offset mode hadlers
         handlers::cam::setup_tool_offset_mode_handlers(
             &self.cam_center_check,

@@ -50,19 +50,17 @@ fn test_object_list_leaves_space_for_editable_name() {
     let row_box = row.child().unwrap().downcast::<gtk4::Box>().unwrap();
     let button = row_box.first_child().unwrap();
     let position = button.next_sibling().unwrap();
-    let type_label = position
+    let id_label = position
         .next_sibling()
         .unwrap()
         .downcast::<gtk4::Label>()
         .unwrap();
-    let name = type_label
-        .next_sibling()
-        .unwrap()
+    let name = id_label
         .next_sibling()
         .unwrap()
         .downcast::<gtk4::Entry>()
         .unwrap();
-    type_label.set_text("Trazado");
+    id_label.set_text("#123");
 
     let window = gtk4::Window::builder()
         .default_width(250)
@@ -75,10 +73,10 @@ fn test_object_list_leaves_space_for_editable_name() {
         context.iteration(false);
     }
     assert!(
-        name.width() >= 60 && name.width() > type_label.width(),
-        "editable name width: {}, type label width: {}",
+        name.width() >= 40 && name.width() > id_label.width(),
+        "editable name width: {}, id label width: {}",
         name.width(),
-        type_label.width()
+        id_label.width()
     );
     name.set_text("Renamed object");
     assert_eq!(

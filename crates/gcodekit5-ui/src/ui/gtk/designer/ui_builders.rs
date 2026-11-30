@@ -167,10 +167,23 @@ impl DesignerView {
     }
 
     /// Sets up keyboard shortcuts for the designer canvas
-    pub(crate) fn setup_keyboard_shortcuts(canvas: &Rc<DesignerCanvas>) {
+    pub(crate) fn setup_keyboard_shortcuts(container: &Box, canvas: &Rc<DesignerCanvas>) {
         let key_controller = EventControllerKey::new();
+        key_controller.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        key_controller.set_propagation_limit(gtk4::PropagationLimit::None);
         let canvas_keys = canvas.clone();
-        key_controller.connect_key_pressed(move |_, key, _code, modifiers| {
+        key_controller.connect_key_pressed(move |controller, key, _code, modifiers| {
+            let mut focused = controller
+                .widget()
+                .and_then(|widget| widget.root())
+                .and_then(|root| root.focus());
+            while let Some(widget) = focused {
+                if widget.is::<gtk4::Editable>() || widget.is::<gtk4::TextView>() {
+                    return gtk4::glib::Propagation::Proceed;
+                }
+                focused = widget.parent();
+            }
+
             let ctrl = modifiers.contains(ModifierType::CONTROL_MASK);
             let alt = modifiers.contains(ModifierType::ALT_MASK);
 
@@ -284,18 +297,7 @@ impl DesignerView {
             }
         });
 
-        canvas.widget.set_focusable(true);
-        canvas.widget.set_can_focus(true);
-        canvas.widget.add_controller(key_controller);
-
-        // Grab focus on canvas when clicked
-        let canvas_focus = canvas.clone();
-        let click_for_focus = GestureClick::new();
-        click_for_focus.set_button(1);
-        click_for_focus.connect_pressed(move |_, _, _, _| {
-            canvas_focus.widget.grab_focus();
-        });
-        canvas.widget.add_controller(click_for_focus);
+        container.add_controller(key_controller);
     }
 
     /// Creates the floating zoom/view controls for the canvas overlay.
@@ -369,13 +371,14 @@ impl DesignerView {
             help_box.set_margin_top(12);
             help_box.set_margin_bottom(12);
             help_box.append(&Label::new(Some(&t!("Designer shortcuts"))));
-            help_box.append(&Label::new(Some("Ctrl+Z / Ctrl+Y  —  Undo / Redo")));
-            help_box.append(&Label::new(Some("Ctrl+C / Ctrl+V  —  Copy / Paste")));
-            help_box.append(&Label::new(Some("Delete  —  Delete selection")));
+            help_box.append(&Label::new(Some(&t!("Middle-click and drag - Pan"))));
+            help_box.append(&Label::new(Some(&t!("Ctrl+Z / Ctrl+Y  —  Undo / Redo"))));
+            help_box.append(&Label::new(Some(&t!("Ctrl+C / Ctrl+V  —  Copy / Paste"))));
+            help_box.append(&Label::new(Some(&t!("Delete  —  Delete selection"))));
             help_box.append(&Label::new(Some("+ / -  —  Zoom")));
-            help_box.append(&Label::new(Some("F  —  Fit to Content")));
-            help_box.append(&Label::new(Some("R  —  Fit to Viewport")));
-            help_box.append(&Label::new(Some("D  —  Fit to Device Working Area")));
+            help_box.append(&Label::new(Some(&t!("F  —  Fit to Content"))));
+            help_box.append(&Label::new(Some(&t!("R  —  Fit to Viewport"))));
+            help_box.append(&Label::new(Some(&t!("D  —  Fit to Device Working Area"))));
             help_box.append(&Label::new(Some(&t!("Right click for context menu"))));
             help_popover.set_child(Some(&help_box));
         }

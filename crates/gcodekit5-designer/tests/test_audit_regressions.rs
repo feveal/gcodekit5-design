@@ -8,7 +8,7 @@ use gcodekit5_core::Units;
 use gcodekit5_designer::designer_state::MachineMode;
 use gcodekit5_designer::model::{
     DesignCircle, DesignGear, DesignLine, DesignPath, DesignPolygon, DesignRectangle,
-    DesignTriangle, DesignerShape, Point, Shape,
+    DesignTimingPulley, DesignTriangle, DesignerShape, Point, Shape,
 };
 use gcodekit5_designer::serialization::DesignFile;
 use gcodekit5_designer::{
@@ -28,6 +28,28 @@ fn path_bounds(path: &lyon::path::Path) -> (f64, f64, f64, f64) {
         bb.max.x as f64,
         bb.max.y as f64,
     )
+}
+
+#[test]
+fn test_timing_pulley_hole_diameter_controls_rendered_radius() {
+    let center = Point::new(10.0, 15.0);
+    for (diameter, expected_subpaths) in [(0.0, 1), (8.0, 2), (12.0, 2)] {
+        let pulley = DesignTimingPulley::new(center, 5.0, 20, 9.0, diameter);
+        let path = pulley.render();
+        let starts: Vec<_> = path
+            .iter()
+            .filter_map(|event| match event {
+                lyon::path::Event::Begin { at } => Some(at),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(starts.len(), expected_subpaths);
+        if diameter > 0.0 {
+            let dx = starts[1].x as f64 - center.x;
+            let dy = starts[1].y as f64 - center.y;
+            assert!((dx.hypot(dy) - diameter / 2.0).abs() < 1e-5);
+        }
+    }
 }
 
 #[test]
@@ -258,7 +280,7 @@ fn test_serialization_preserves_center_and_hole_radius() {
     let mut state = DesignerState::new();
     let pid = state.canvas.add_polygon(Point::new(30.0, 40.0), 10.0, 5);
     let mut gear = DesignGear::new(Point::new(0.0, 0.0), 2.0, 15);
-    gear.hole_radius = 3.0;
+    gear.hole_diameter = 6.0;
     let gid = state.canvas.add_shape(Shape::Gear(gear));
 
     let p = DesignFile::from_drawing_object(
@@ -285,7 +307,7 @@ fn test_serialization_preserves_center_and_hole_radius() {
     let restored = DesignFile::to_drawing_object(&g, gid as i32)
         .expect("regression test setup should succeed");
     match restored.shape {
-        Shape::Gear(gear) => assert!((gear.hole_radius - 3.0).abs() < 1e-9),
+        Shape::Gear(gear) => assert!((gear.hole_diameter - 6.0).abs() < 1e-9),
         _ => panic!("expected gear"),
     }
 }
@@ -643,4 +665,85 @@ fn test_halftone_off_pixels_get_zero_power_with_min_power_set() {
         levels.iter().all(|&s| s == 0 || s == 500),
         "halftoned power must be off or Max Power: {levels:?}"
     );
+}
+
+#[test]
+fn test_gear_scale_clears_standard_and_restore_recovers_it() {
+    use lyon::geom::Transform;
+    let mut state = DesignerState::new();
+    let gear = DesignGear::new(Point::new(0.0, 0.0), 2.0, 20);
+    let id = state.canvas.add_shape(Shape::Gear(gear));
+    let original = state.canvas.get_shape(id).unwrap().shape.bounds();
+
+    state
+        .canvas
+        .get_shape_mut(id)
+        .unwrap()
+        .shape
+        .transform(&Transform::scale(2.0, 2.0));
+    match &state.canvas.get_shape(id).unwrap().shape {
+        Shape::Gear(g) => assert!(!g.standard && (g.scale - 2.0).abs() < 1e-9),
+        _ => panic!("expected gear"),
+    }
+
+    state.canvas.select_shape(id, false);
+    state.restore_selected_standard();
+    let shape = &state.canvas.get_shape(id).unwrap().shape;
+    match shape {
+        Shape::Gear(g) => assert!(g.standard && (g.scale - 1.0).abs() < 1e-9),
+        _ => panic!("expected gear"),
+    }
+    let restored = shape.bounds();
+    assert!((restored.2 - original.2).abs() < 1e-6);
+}
+
+#[test]
+fn test_standard_scale_survives_serialization() {
+    use lyon::geom::Transform;
+    let mut state = DesignerState::new();
+    let mut gear = DesignGear::new(Point::new(0.0, 0.0), 2.0, 20);
+    gear.transform(&Transform::scale(1.5, 1.5));
+    let id = state.canvas.add_shape(Shape::Gear(gear));
+    let file = DesignFile::from_drawing_object(state.canvas.get_shape(id).unwrap());
+    let back = DesignFile::to_drawing_object(&file, id as i32).unwrap();
+    match back.shape {
+        Shape::Gear(g) => assert!(!g.standard && (g.scale - 1.5).abs() < 1e-9),
+        _ => panic!("expected gear"),
+    }
+}
+
+#[test]
+fn test_gear_and_sprocket_hole_diameter_sets_rendered_hole() {
+    use gcodekit5_designer::model::DesignSprocket;
+    let mut state = DesignerState::new();
+    let gid = state
+        .canvas
+        .add_shape(Shape::Gear(DesignGear::new(Point::new(0.0, 0.0), 2.0, 20)));
+    let sid = state.canvas.add_shape(Shape::Sprocket(DesignSprocket::new(
+        Point::new(50.0, 0.0),
+        12.7,
+        15,
+    )));
+    let vertices = |state: &DesignerState, id: u64| {
+        state
+            .canvas
+            .get_shape(id)
+            .unwrap()
+            .shape
+            .render()
+            .iter()
+            .count()
+    };
+    // Both shapes are created with a 10 mm hole; 0 removes it.
+    state.canvas.select_shape(gid, false);
+    state.set_selected_gear_hole_diameter(0.0);
+    state.canvas.select_shape(sid, false);
+    state.set_selected_sprocket_hole_diameter(0.0);
+    let (g0, s0) = (vertices(&state, gid), vertices(&state, sid));
+    state.canvas.select_shape(gid, false);
+    state.set_selected_gear_hole_diameter(6.0);
+    state.canvas.select_shape(sid, false);
+    state.set_selected_sprocket_hole_diameter(6.0);
+    assert!(vertices(&state, gid) > g0);
+    assert!(vertices(&state, sid) > s0);
 }

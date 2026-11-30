@@ -2984,3 +2984,37 @@ msgstr ""
 msgid "Maintenance"
 msgstr ""
 
+
+msgid "Hole Diameter:"
+msgstr ""
+
+msgid "Chain Standard:"
+msgstr ""
+
+msgid "Belt Profile:"
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "Middle-click and drag - Pan"
+msgstr ""
+
+msgid "Ctrl+Z / Ctrl+Y  —  Undo / Redo"
+msgstr ""
+
+msgid "Ctrl+C / Ctrl+V  —  Copy / Paste"
+msgstr ""
+
+msgid "Delete  —  Delete selection"
+msgstr ""
+
+msgid "F  —  Fit to Content"
+msgstr ""
+
+msgid "R  —  Fit to Viewport"
+msgstr ""
+
+msgid "D  —  Fit to Device Working Area"
+msgstr ""
+

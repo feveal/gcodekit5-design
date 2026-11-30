@@ -326,13 +326,7 @@ impl DesignerCanvas {
 
             match tool {
                 DesignerTool::Select => widget_motion.set_cursor(None), // default arrow
-                DesignerTool::Pan => {
-                    if *canvas_motion.did_drag.borrow() {
-                        widget_motion.set_cursor_from_name(Some("grabbing"));
-                    } else {
-                        widget_motion.set_cursor_from_name(Some("grab"));
-                    }
-                }
+
                 DesignerTool::Text => widget_motion.set_cursor_from_name(Some("text")),
                 // Drawing tools
                 DesignerTool::Rectangle
@@ -341,9 +335,7 @@ impl DesignerCanvas {
                 | DesignerTool::Ellipse
                 | DesignerTool::Triangle
                 | DesignerTool::Polygon
-                | DesignerTool::Polyline
-                | DesignerTool::Gear
-                | DesignerTool::Sprocket => widget_motion.set_cursor_from_name(Some("pencil")),
+                | DesignerTool::Polyline => widget_motion.set_cursor_from_name(Some("pencil")),
             }
 
             widget_motion.queue_draw();
@@ -427,6 +419,7 @@ impl DesignerCanvas {
         click_gesture.set_button(1); // Left click only
         let canvas_click = canvas.clone();
         click_gesture.connect_pressed(move |gesture, n_press, x, y| {
+            canvas_click.widget.grab_focus();
             let modifiers = gesture.current_event_state();
             let ctrl_pressed = modifiers.contains(ModifierType::CONTROL_MASK);
             canvas_click.handle_click(x, y, ctrl_pressed, n_press);

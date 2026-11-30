@@ -23,6 +23,7 @@ fn set_shape_laser_params(shape: &mut Shape, params: LaserParams) {
         Shape::Text(s) => s.laser_params = params,
         Shape::Gear(s) => s.laser_params = params,
         Shape::Sprocket(s) => s.laser_params = params,
+        Shape::TimingPulley(s) => s.laser_params = params,
         Shape::RasterImage(_) => {}
     }
 }

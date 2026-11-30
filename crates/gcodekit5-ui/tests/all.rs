@@ -58,6 +58,8 @@ mod test_cam_offset_selection;
 mod test_command_history;
 #[path = "test_config_setting_filter.rs"]
 mod test_config_setting_filter;
+#[path = "test_designer_shortcuts.rs"]
+mod test_designer_shortcuts;
 #[path = "test_designer_visibility.rs"]
 mod test_designer_visibility;
 #[path = "test_device_console_manager.rs"]
@@ -80,6 +82,8 @@ mod test_machine_busy_guard;
 mod test_materials_manager_backend;
 #[path = "test_report_units.rs"]
 mod test_report_units;
+#[path = "test_timing_pulley_diameter.rs"]
+mod test_timing_pulley_diameter;
 #[path = "test_tools_manager_backend.rs"]
 mod test_tools_manager_backend;
 #[path = "test_translation_catalogs.rs"]

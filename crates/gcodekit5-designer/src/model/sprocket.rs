@@ -17,12 +17,19 @@ pub struct DesignSprocket {
     pub teeth: usize,
     pub roller_diameter: f64,
     pub rotation: f64,
-    pub hole_radius: f64,
+    pub hole_diameter: f64,
     pub laser_params: LaserParams,
     /// Reflected across the vertical axis through `center` (applied before
     /// `rotation`). Set by mirror operations so asymmetric profiles mirror exactly.
     #[serde(default)]
     pub mirrored: bool,
+    /// `true` while the shape matches its standard dimensions; cleared when it is
+    /// scaled by hand. Its parameters are kept so the standard shape can be restored.
+    #[serde(default = "super::default_standard")]
+    pub standard: bool,
+    /// Uniform render scale about `center` (1.0 for a standard shape).
+    #[serde(default = "super::default_scale")]
+    pub scale: f64,
 }
 
 impl DesignSprocket {
@@ -33,9 +40,11 @@ impl DesignSprocket {
             teeth,
             roller_diameter: pitch * 0.6,
             rotation: 0.0,
-            hole_radius: 0.0,
+            hole_diameter: 10.0,
             laser_params: LaserParams::default(),
             mirrored: false,
+            standard: true,
+            scale: 1.0,
         }
     }
 
@@ -69,10 +78,15 @@ impl DesignerShape for DesignSprocket {
             self.pitch,
             self.teeth,
             self.roller_diameter,
-            self.hole_radius,
+            self.hole_diameter,
         );
 
-        match super::parametric_render_transform(self.center, self.rotation, self.mirrored) {
+        match super::parametric_render_transform(
+            self.center,
+            self.rotation,
+            self.mirrored,
+            self.scale,
+        ) {
             Some(transform) => path.transformed(&transform),
             None => path,
         }
@@ -100,9 +114,7 @@ impl DesignerShape for DesignSprocket {
 
         let sx =
             super::apply_linear_transform_to_parametric(t, &mut self.rotation, &mut self.mirrored);
-        self.pitch *= sx;
-        self.roller_diameter *= sx;
-        self.hole_radius *= sx;
+        super::scale_parametric(&mut self.scale, &mut self.standard, sx);
     }
 
     fn properties(&self) -> Vec<Property> {
@@ -120,8 +132,8 @@ impl DesignerShape for DesignSprocket {
                 value: PropertyValue::Number(self.roller_diameter),
             },
             Property {
-                name: "Hole Radius".to_string(),
-                value: PropertyValue::Number(self.hole_radius),
+                name: "Hole Diameter".to_string(),
+                value: PropertyValue::Number(self.hole_diameter),
             },
             Property {
                 name: "Center X".to_string(),

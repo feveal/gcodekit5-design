@@ -1003,11 +1003,6 @@ impl DesignerCanvas {
                     *self.creation_start.borrow_mut() = Some((canvas_x, canvas_y));
                 }
             }
-            DesignerTool::Pan => {
-                *self.creation_start.borrow_mut() = Some((x, y)); // Screen coords for pan
-                *self.last_drag_offset.borrow_mut() = (0.0, 0.0); // Reset offset tracker (offsets start at 0)
-                self.widget.set_cursor_from_name(Some("grabbing"));
-            }
             _ => {
                 // Start shape creation
                 *self.creation_start.borrow_mut() = Some((canvas_x, canvas_y));
@@ -1059,11 +1054,6 @@ impl DesignerCanvas {
                     current_x = start.0 + dist * snap_angle.cos();
                     current_y = start.1 + dist * snap_angle.sin();
                 }
-            }
-
-            if tool != DesignerTool::Pan {
-                (current_x, current_y) = self.snap_canvas_point(current_x, current_y);
-                *self.creation_current.borrow_mut() = Some((current_x, current_y));
             }
 
             // If in select mode, handle resizing or moving
@@ -1147,77 +1137,6 @@ impl DesignerCanvas {
                         }
                     }
                 }
-            } else if tool == DesignerTool::Pan {
-                // Handle panning
-                // offset_x/y are total offsets from drag start.
-                // We need incremental change from last frame.
-                // But wait, handle_drag_update gives total offset from start.
-                // In handle_drag_begin for Pan, I set last_drag_offset to (x, y) (start pos).
-                // But offset_x/y here are relative to start.
-                // So current screen pos = start + offset.
-                // Previous screen pos = start + previous_offset.
-                // Delta = current - previous.
-
-                // Actually, let's use last_drag_offset to store the *previous offset value*.
-                // In begin, offset is 0. So last_drag_offset = (0,0).
-
-                let last_offset = *self.last_drag_offset.borrow();
-                let delta_x = offset_x - last_offset.0;
-                let delta_y = offset_y - last_offset.1;
-
-                let mut state = self.state.borrow_mut();
-                // Drag right (+x) -> move content right -> pan_x increases
-                // Drag down (+y) -> move content down -> pan_y increases (because Y is flipped)
-                // Wait, if I drag down, y increases.
-                // Screen Y increases.
-                // Content should move down on screen.
-                // Content Y (world) is up.
-                // Moving content down on screen means moving it to lower Y in world? No.
-                // Screen Y = height - (world Y * zoom + pan Y).
-                // If I want Screen Y to increase (move down), I can decrease pan Y?
-                // height - (wy*z + (py - d)) = height - wy*z - py + d = old_sy + d.
-                // So decreasing pan_y moves content down on screen.
-                // So drag down (+dy) -> pan_y -= dy.
-
-                // Let's verify with scrollbars.
-                // Scrollbar down -> value increases.
-                // v_adj value -> state.canvas.set_pan(px, val).
-                // So pan_y increases.
-                // If pan_y increases, Screen Y = height - (wy*z + py).
-                // Screen Y decreases. Content moves UP.
-                // So scrollbar down moves content UP. This is standard scrolling (view moves down).
-
-                // Panning with hand: Drag UP -> content moves UP.
-                // Drag UP means dy is negative.
-                // If dy is negative, we want content to move UP (Screen Y decreases).
-                // So pan_y should increase.
-                // So pan_y -= dy (since dy is negative, -= is +=).
-
-                // Drag DOWN means dy is positive.
-                // We want content to move DOWN (Screen Y increases).
-                // So pan_y should decrease.
-                // So pan_y -= dy.
-
-                // Drag RIGHT means dx is positive.
-                // We want content to move RIGHT (Screen X increases).
-                // Screen X = (wx * z + px).
-                // So pan_x should increase.
-                // So pan_x += dx.
-
-                state.canvas.pan_by(delta_x, -delta_y);
-                let new_pan_x = state.canvas.pan_x();
-                let new_pan_y = state.canvas.pan_y();
-                drop(state);
-
-                // Update scrollbars
-                if let Some(adj) = self.hadjustment.borrow().as_ref() {
-                    adj.set_value(-new_pan_x);
-                }
-                if let Some(adj) = self.vadjustment.borrow().as_ref() {
-                    adj.set_value(new_pan_y);
-                }
-
-                *self.last_drag_offset.borrow_mut() = (offset_x, offset_y);
             }
 
             self.widget.queue_draw();
@@ -1230,13 +1149,6 @@ impl DesignerCanvas {
             .as_ref()
             .map(|t| t.current_tool())
             .unwrap_or(DesignerTool::Select);
-
-        if tool == DesignerTool::Pan {
-            *self.creation_start.borrow_mut() = None;
-            *self.last_drag_offset.borrow_mut() = (0.0, 0.0);
-            self.widget.set_cursor_from_name(Some("grab"));
-            return;
-        }
 
         // Get start point and release the borrow immediately
         let start_opt = *self.creation_start.borrow();
@@ -1498,44 +1410,7 @@ impl DesignerCanvas {
                         None
                     }
                 }
-                DesignerTool::Gear => {
-                    let cx = (start.0 + end.0) / 2.0;
-                    let cy = (start.1 + end.1) / 2.0;
-                    let width = (end.0 - start.0).abs();
-                    let height = (end.1 - start.1).abs();
-                    let radius = width.min(height) / 2.0;
 
-                    if radius > 1.0 {
-                        // Default to module 2.0, 20 teeth
-                        Some(Shape::Gear(gcodekit5_designer::model::DesignGear::new(
-                            Point::new(cx, cy),
-                            2.0,
-                            20,
-                        )))
-                    } else {
-                        None
-                    }
-                }
-                DesignerTool::Sprocket => {
-                    let cx = (start.0 + end.0) / 2.0;
-                    let cy = (start.1 + end.1) / 2.0;
-                    let width = (end.0 - start.0).abs();
-                    let height = (end.1 - start.1).abs();
-                    let radius = width.min(height) / 2.0;
-
-                    if radius > 1.0 {
-                        // Default to 12.7mm pitch (ANSI 40), 15 teeth
-                        Some(Shape::Sprocket(
-                            gcodekit5_designer::model::DesignSprocket::new(
-                                Point::new(cx, cy),
-                                12.7,
-                                15,
-                            ),
-                        ))
-                    } else {
-                        None
-                    }
-                }
                 _ => None,
             };
 

@@ -310,8 +310,19 @@ impl PropertiesPanel {
         (frame, path_closed_check)
     }
 
-    pub(crate) fn build_gear_section() -> (Frame, Entry, Entry, Entry) {
+    /// Wraps a section's title in a box so the "Standard" check can be docked to its right.
+    fn make_title_dockable(frame: &Frame) {
+        if let Some(title) = frame.label_widget() {
+            frame.set_label_widget(None::<&gtk4::Widget>);
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 12);
+            row.append(&title);
+            frame.set_label_widget(Some(&row));
+        }
+    }
+
+    pub(crate) fn build_gear_section() -> (Frame, DropDown, Entry, DropDown, Entry) {
         let frame = Self::create_section(&t!("Gear"));
+        Self::make_title_dockable(&frame);
         let grid = gtk4::Grid::builder()
             .row_spacing(8)
             .column_spacing(8)
@@ -321,36 +332,57 @@ impl PropertiesPanel {
             .margin_bottom(8)
             .build();
 
+        let stds = &get_standards().gears;
+
+        // Módulo (DropDown)
         let module_label = Label::new(Some(&t!("Module:")));
         module_label.set_halign(gtk4::Align::Start);
-        let gear_module_entry = Entry::new();
+        let gear_module_combo = new_text_dropdown();
+        for m in &stds.modules {
+            let val_str = m.to_string();
+            gear_module_combo.append(Some(&val_str), &format!("{} mm", val_str));
+        }
 
+        // Dientes (Se mantiene Entry)
         let teeth_label = Label::new(Some(&t!("Teeth:")));
         teeth_label.set_halign(gtk4::Align::Start);
         let gear_teeth_entry = Entry::new();
 
+        // Ángulo de presión (DropDown)
         let pa_label = Label::new(Some(&t!("Pressure Angle:")));
         pa_label.set_halign(gtk4::Align::Start);
-        let gear_pressure_angle_entry = Entry::new();
+        let gear_pa_combo = new_text_dropdown();
+        for pa in &stds.pressure_angles {
+            let val_str = pa.to_string();
+            gear_pa_combo.append(Some(&val_str), &format!("{}°", val_str));
+        }
 
         grid.attach(&module_label, 0, 0, 1, 1);
-        grid.attach(&gear_module_entry, 1, 0, 1, 1);
+        grid.attach(&gear_module_combo, 1, 0, 1, 1);
         grid.attach(&teeth_label, 0, 1, 1, 1);
         grid.attach(&gear_teeth_entry, 1, 1, 1, 1);
         grid.attach(&pa_label, 0, 2, 1, 1);
-        grid.attach(&gear_pressure_angle_entry, 1, 2, 1, 1);
+        grid.attach(&gear_pa_combo, 1, 2, 1, 1);
+
+        let hole_label = Label::new(Some(&t!("Hole Diameter:")));
+        hole_label.set_halign(gtk4::Align::Start);
+        let gear_hole_diameter_entry = Entry::new();
+        grid.attach(&hole_label, 0, 3, 1, 1);
+        grid.attach(&gear_hole_diameter_entry, 1, 3, 1, 1);
 
         frame.set_child(Some(&grid));
         (
             frame,
-            gear_module_entry,
+            gear_module_combo,
             gear_teeth_entry,
-            gear_pressure_angle_entry,
+            gear_pa_combo,
+            gear_hole_diameter_entry,
         )
     }
 
-    pub(crate) fn build_sprocket_section() -> (Frame, Entry, Entry, Entry) {
+    pub(crate) fn build_sprocket_section() -> (Frame, DropDown, Entry, Label, Entry) {
         let frame = Self::create_section(&t!("Sprocket"));
+        Self::make_title_dockable(&frame);
         let grid = gtk4::Grid::builder()
             .row_spacing(8)
             .column_spacing(8)
@@ -360,36 +392,62 @@ impl PropertiesPanel {
             .margin_bottom(8)
             .build();
 
-        let pitch_label = Label::new(Some(&t!("Pitch:")));
+        // Norma de cadena / Paso (DropDown)
+        let pitch_label = Label::new(Some(&t!("Chain Standard:")));
         pitch_label.set_halign(gtk4::Align::Start);
-        let sprocket_pitch_entry = Entry::new();
+        let sprocket_std_combo = new_text_dropdown();
+        for sp in &get_standards().sprockets {
+            sprocket_std_combo.append(Some(&sp.id), &sp.name);
+        }
 
+        // Dientes (Se mantiene Entry)
         let teeth_label = Label::new(Some(&t!("Teeth:")));
         teeth_label.set_halign(gtk4::Align::Start);
         let sprocket_teeth_entry = Entry::new();
 
+        // Diámetro de rodillo (Solo lectura: viene fijado por la norma)
         let roller_label = Label::new(Some(&t!("Roller Dia:")));
         roller_label.set_halign(gtk4::Align::Start);
-        let sprocket_roller_diameter_entry = Entry::new();
+        let sprocket_roller_value_label = Label::new(Some("7.95 mm"));
+        sprocket_roller_value_label.set_halign(gtk4::Align::Start);
+        sprocket_roller_value_label.add_css_class("dim-label");
 
         grid.attach(&pitch_label, 0, 0, 1, 1);
-        grid.attach(&sprocket_pitch_entry, 1, 0, 1, 1);
+        grid.attach(&sprocket_std_combo, 1, 0, 1, 1);
         grid.attach(&teeth_label, 0, 1, 1, 1);
         grid.attach(&sprocket_teeth_entry, 1, 1, 1, 1);
         grid.attach(&roller_label, 0, 2, 1, 1);
-        grid.attach(&sprocket_roller_diameter_entry, 1, 2, 1, 1);
+        grid.attach(&sprocket_roller_value_label, 1, 2, 1, 1);
+
+        let hole_label = Label::new(Some(&t!("Hole Diameter:")));
+        hole_label.set_halign(gtk4::Align::Start);
+        let sprocket_hole_diameter_entry = Entry::new();
+        grid.attach(&hole_label, 0, 3, 1, 1);
+        grid.attach(&sprocket_hole_diameter_entry, 1, 3, 1, 1);
 
         frame.set_child(Some(&grid));
         (
             frame,
-            sprocket_pitch_entry,
+            sprocket_std_combo,
             sprocket_teeth_entry,
-            sprocket_roller_diameter_entry,
+            sprocket_roller_value_label,
+            sprocket_hole_diameter_entry,
         )
     }
 
-    pub(crate) fn build_timing_pulley_section() -> (Frame, Entry, Entry, Entry, Entry) {
+    /// Builds the "Standard" check shown for gears, sprockets and timing pulleys.
+    ///
+    /// It is ticked while the shape keeps its standard dimensions and is only
+    /// enabled once the shape was scaled by hand; ticking it restores the standard.
+    pub(crate) fn build_standard_check() -> CheckButton {
+        let check = CheckButton::with_label(&t!("Standard"));
+        check.set_visible(false);
+        check
+    }
+
+    pub(crate) fn build_timing_pulley_section() -> (Frame, DropDown, Entry, Entry) {
         let frame = Self::create_section(&t!("Timing Pulley"));
+        Self::make_title_dockable(&frame);
         let grid = gtk4::Grid::builder()
             .row_spacing(8)
             .column_spacing(8)
@@ -399,38 +457,37 @@ impl PropertiesPanel {
             .margin_bottom(8)
             .build();
 
-        let pitch_label = Label::new(Some(&t!("Pitch:")));
+        // Perfil / Paso de correa (DropDown)
+        let pitch_label = Label::new(Some(&t!("Belt Profile:")));
         pitch_label.set_halign(gtk4::Align::Start);
-        let timing_pulley_pitch_entry = Entry::new();
+        let pulley_profile_combo = new_text_dropdown();
+        for p in &get_standards().timing_pulleys {
+            pulley_profile_combo.append(Some(&p.id), &p.name);
+        }
 
+        // Dientes (Entry)
         let teeth_label = Label::new(Some(&t!("Teeth:")));
         teeth_label.set_halign(gtk4::Align::Start);
         let timing_pulley_teeth_entry = Entry::new();
 
-        let width_label = Label::new(Some(&t!("Belt Width:")));
-        width_label.set_halign(gtk4::Align::Start);
-        let timing_pulley_belt_width_entry = Entry::new();
-
-        let hole_label = Label::new(Some(&t!("Hole Radius:")));
+        // Diametro del eje / agujero (Entry)
+        let hole_label = Label::new(Some(&t!("Hole Diameter:")));
         hole_label.set_halign(gtk4::Align::Start);
-        let timing_pulley_hole_radius_entry = Entry::new();
+        let timing_pulley_hole_diameter_entry = Entry::new();
 
         grid.attach(&pitch_label, 0, 0, 1, 1);
-        grid.attach(&timing_pulley_pitch_entry, 1, 0, 1, 1);
+        grid.attach(&pulley_profile_combo, 1, 0, 1, 1);
         grid.attach(&teeth_label, 0, 1, 1, 1);
         grid.attach(&timing_pulley_teeth_entry, 1, 1, 1, 1);
-        grid.attach(&width_label, 0, 2, 1, 1);
-        grid.attach(&timing_pulley_belt_width_entry, 1, 2, 1, 1);
-        grid.attach(&hole_label, 0, 3, 1, 1);
-        grid.attach(&timing_pulley_hole_radius_entry, 1, 3, 1, 1);
+        grid.attach(&hole_label, 0, 2, 1, 1);
+        grid.attach(&timing_pulley_hole_diameter_entry, 1, 2, 1, 1);
 
         frame.set_child(Some(&grid));
         (
             frame,
-            timing_pulley_pitch_entry,
+            pulley_profile_combo,
             timing_pulley_teeth_entry,
-            timing_pulley_belt_width_entry,
-            timing_pulley_hole_radius_entry,
+            timing_pulley_hole_diameter_entry,
         )
     }
 

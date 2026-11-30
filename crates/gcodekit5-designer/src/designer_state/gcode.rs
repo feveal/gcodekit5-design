@@ -34,6 +34,7 @@ impl DesignerState {
             crate::model::Shape::Polygon(s) => s.laser_params.use_global,
             crate::model::Shape::Gear(s) => s.laser_params.use_global,
             crate::model::Shape::Sprocket(s) => s.laser_params.use_global,
+            crate::model::Shape::TimingPulley(s) => s.laser_params.use_global,
             crate::model::Shape::RasterImage(_) => shape.laser_params.use_global,
         }
     }
@@ -50,6 +51,7 @@ impl DesignerState {
             crate::model::Shape::Polygon(s) => s.laser_params = params,
             crate::model::Shape::Gear(s) => s.laser_params = params,
             crate::model::Shape::Sprocket(s) => s.laser_params = params,
+            crate::model::Shape::TimingPulley(s) => s.laser_params = params,
             crate::model::Shape::RasterImage(_) => {}
         }
     }
@@ -909,7 +911,12 @@ impl DesignerState {
                     sprocket.center.x, sprocket.center.y, sprocket.pitch, sprocket.teeth
                 ));
             }
-
+            crate::model::Shape::TimingPulley(timming_pulley) => {
+                gcode.push_str(&format!(
+                    "; Sprocket: Center ({:.3}, {:.3}), Pitch: {:.3}, Teeth: {}\n",
+                    timming_pulley.center.x, timming_pulley.center.y, timming_pulley.pitch, timming_pulley.teeth
+                ));
+            }
             crate::model::Shape::RasterImage(raster) => {
                 let (x1, y1, x2, y2) = raster.bounds();
                 gcode.push_str(&format!(

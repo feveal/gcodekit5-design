@@ -1,0 +1,155 @@
+{
+  "gears": {
+    "modules": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      1.0,
+      1.25,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      4.0,
+      5.0,
+      6.0
+    ],
+    "pressure_angles": [
+      14.5,
+      20.0,
+      25.0
+    ]
+  },
+  "sprockets": [
+    {
+      "id": "iso_04b",
+      "name": "ISO 04B (6 mm)",
+      "pitch": 6.0,
+      "roller_diameter": 4.0
+    },
+    {
+      "id": "ansi_25",
+      "name": "ANSI 25 (1/4\" - 6.35 mm)",
+      "pitch": 6.35,
+      "roller_diameter": 3.30
+    },
+    {
+      "id": "iso_05b",
+      "name": "ISO 05B (8 mm)",
+      "pitch": 8.0,
+      "roller_diameter": 5.0
+    },
+    {
+      "id": "iso_06b",
+      "name": "ISO 06B (3/8\" - 9.525 mm)",
+      "pitch": 9.525,
+      "roller_diameter": 6.35
+    },
+    {
+      "id": "ansi_35",
+      "name": "ANSI 35 (3/8\" - 9.525 mm)",
+      "pitch": 9.525,
+      "roller_diameter": 5.08
+    },
+    {
+      "id": "iso_08b",
+      "name": "ISO 08B (1/2\" - 12.7 mm)",
+      "pitch": 12.7,
+      "roller_diameter": 8.51
+    },
+    {
+      "id": "ansi_40",
+      "name": "ANSI 40 (1/2\" - 12.7 mm)",
+      "pitch": 12.7,
+      "roller_diameter": 7.95
+    },
+    {
+      "id": "ansi_41",
+      "name": "ANSI 41 (1/2\" - 12.7 mm)",
+      "pitch": 12.7,
+      "roller_diameter": 7.77
+    },
+    {
+      "id": "iso_10b",
+      "name": "ISO 10B (5/8\" - 15.875 mm)",
+      "pitch": 15.875,
+      "roller_diameter": 10.16
+    },
+    {
+      "id": "iso_12b",
+      "name": "ISO 12B (3/4\" - 19.05 mm)",
+      "pitch": 19.05,
+      "roller_diameter": 12.07
+    },
+    {
+      "id": "ansi_60",
+      "name": "ANSI 60 (3/4\" - 19.05 mm)",
+      "pitch": 19.05,
+      "roller_diameter": 11.91
+    },
+    {
+      "id": "iso_16b",
+      "name": "ISO 16B (1\" - 25.4 mm)",
+      "pitch": 25.4,
+      "roller_diameter": 15.88
+    }
+  ],
+  "timing_pulleys": [
+    {
+      "id": "gt2",
+      "name": "GT2 / 2GT (2.0 mm)",
+      "pitch": 2.0
+    },
+    {
+      "id": "gt3",
+      "name": "GT3 / 3GT (3.0 mm)",
+      "pitch": 3.0
+    },
+    {
+      "id": "htd_3m",
+      "name": "HTD 3M (3.0 mm)",
+      "pitch": 3.0
+    },
+    {
+      "id": "htd_5m",
+      "name": "HTD 5M (5.0 mm)",
+      "pitch": 5.0
+    },
+    {
+      "id": "htd_8m",
+      "name": "HTD 8M (8.0 mm)",
+      "pitch": 8.0
+    },
+    {
+      "id": "t2_5",
+      "name": "T2.5 (2.5 mm)",
+      "pitch": 2.5
+    },
+    {
+      "id": "t5",
+      "name": "T5 (5.0 mm)",
+      "pitch": 5.0
+    },
+    {
+      "id": "t10",
+      "name": "T10 (10.0 mm)",
+      "pitch": 10.0
+    },
+    {
+      "id": "mxl",
+      "name": "MXL (0.080\" - 2.032 mm)",
+      "pitch": 2.032
+    },
+    {
+      "id": "xl",
+      "name": "XL (0.200\" - 5.08 mm)",
+      "pitch": 5.08
+    },
+    {
+      "id": "l",
+      "name": "L (0.375\" - 9.525 mm)",
+      "pitch": 9.525
+    }
+  ]
+}

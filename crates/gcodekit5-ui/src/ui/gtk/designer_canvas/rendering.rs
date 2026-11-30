@@ -604,6 +604,7 @@ impl DesignerCanvas {
             Shape::Polygon(polygon) => polygon.bounds(),
             Shape::Gear(gear) => gear.bounds(),
             Shape::Sprocket(sprocket) => sprocket.bounds(),
+            Shape::TimingPulley(pulley) => pulley.bounds(),
         }
     }
 
@@ -885,37 +886,45 @@ impl DesignerCanvas {
                 }
                 let _ = cr.stroke();
             }
-            Shape::Gear(gear) => {
-                let path = gear.render();
-                cr.new_path();
-                for event in path.iter() {
-                    match event {
-                        lyon::path::Event::Begin { at } => cr.move_to(at.x as f64, at.y as f64),
-                        lyon::path::Event::Line { to, .. } => cr.line_to(to.x as f64, to.y as f64),
-                        lyon::path::Event::End { close, .. } if close => {
-                            cr.close_path();
-                        }
-                        _ => {}
+            Shape::Gear(gear) => Self::stroke_lyon_path(cr, &gear.render()),
+            Shape::Sprocket(sprocket) => Self::stroke_lyon_path(cr, &sprocket.render()),
+            Shape::TimingPulley(pulley) => Self::stroke_lyon_path(cr, &pulley.render()),
+        }
+    }
+
+    /// Strokes a lyon path, including its curves (e.g. the circular center hole).
+    fn stroke_lyon_path(cr: &gtk4::cairo::Context, path: &lyon::path::Path) {
+        cr.new_path();
+        for event in path.iter() {
+            match event {
+                lyon::path::Event::Begin { at } => cr.move_to(at.x as f64, at.y as f64),
+                lyon::path::Event::Line { to, .. } => cr.line_to(to.x as f64, to.y as f64),
+                lyon::path::Event::Quadratic { ctrl, to, .. } => {
+                    let (x0, y0) = cr.current_point().unwrap_or((0.0, 0.0));
+                    let x1 = x0 + (2.0 / 3.0) * (ctrl.x as f64 - x0);
+                    let y1 = y0 + (2.0 / 3.0) * (ctrl.y as f64 - y0);
+                    let x2 = to.x as f64 + (2.0 / 3.0) * (ctrl.x as f64 - to.x as f64);
+                    let y2 = to.y as f64 + (2.0 / 3.0) * (ctrl.y as f64 - to.y as f64);
+                    cr.curve_to(x1, y1, x2, y2, to.x as f64, to.y as f64);
+                }
+                lyon::path::Event::Cubic {
+                    ctrl1, ctrl2, to, ..
+                } => cr.curve_to(
+                    ctrl1.x as f64,
+                    ctrl1.y as f64,
+                    ctrl2.x as f64,
+                    ctrl2.y as f64,
+                    to.x as f64,
+                    to.y as f64,
+                ),
+                lyon::path::Event::End { close, .. } => {
+                    if close {
+                        cr.close_path();
                     }
                 }
-                let _ = cr.stroke();
-            }
-            Shape::Sprocket(sprocket) => {
-                let path = sprocket.render();
-                cr.new_path();
-                for event in path.iter() {
-                    match event {
-                        lyon::path::Event::Begin { at } => cr.move_to(at.x as f64, at.y as f64),
-                        lyon::path::Event::Line { to, .. } => cr.line_to(to.x as f64, to.y as f64),
-                        lyon::path::Event::End { close, .. } if close => {
-                            cr.close_path();
-                        }
-                        _ => {}
-                    }
-                }
-                let _ = cr.stroke();
             }
         }
+        let _ = cr.stroke();
     }
 
     fn draw_origin_crosshair(cr: &gtk4::cairo::Context, zoom: f64) {
@@ -1215,14 +1224,32 @@ impl DesignerCanvas {
                     gear.center.x = anchor.x + (gear.center.x - anchor.x) * sx;
                     gear.center.y = anchor.y + (gear.center.y - anchor.y) * sy;
                     let s = sx.abs().min(sy.abs());
-                    gear.module *= s;
+                    gcodekit5_designer::model::scale_parametric(
+                        &mut gear.scale,
+                        &mut gear.standard,
+                        s,
+                    );
                 }
                 Shape::Sprocket(sprocket) => {
                     sprocket.center.x = anchor.x + (sprocket.center.x - anchor.x) * sx;
                     sprocket.center.y = anchor.y + (sprocket.center.y - anchor.y) * sy;
                     let s = sx.abs().min(sy.abs());
-                    sprocket.pitch *= s;
-                    sprocket.roller_diameter *= s;
+                    gcodekit5_designer::model::scale_parametric(
+                        &mut sprocket.scale,
+                        &mut sprocket.standard,
+                        s,
+                    );
+                }
+
+                Shape::TimingPulley(pulley) => {
+                    pulley.center.x = anchor.x + (pulley.center.x - anchor.x) * sx;
+                    pulley.center.y = anchor.y + (pulley.center.y - anchor.y) * sy;
+                    let s = sx.abs().min(sy.abs());
+                    gcodekit5_designer::model::scale_parametric(
+                        &mut pulley.scale,
+                        &mut pulley.standard,
+                        s,
+                    );
                 }
 
                 Shape::RasterImage(raster) => {

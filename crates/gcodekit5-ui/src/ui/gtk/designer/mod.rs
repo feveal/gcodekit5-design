@@ -21,8 +21,8 @@ use gcodekit5_settings::controller::SettingsController;
 use gtk4::gdk::{Key, ModifierType};
 use gtk4::prelude::*;
 use gtk4::{
-    Adjustment, Box, EventControllerKey, GestureClick, Grid, Label, Orientation, Overlay, Paned,
-    Popover, Scrollbar,
+    Adjustment, Box, EventControllerKey, Grid, Label, Orientation, Overlay, Paned, Popover,
+    Scrollbar,
 };
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -892,7 +892,7 @@ impl DesignerView {
         properties.update_from_selection();
 
         // Setup keyboard shortcuts
-        Self::setup_keyboard_shortcuts(&canvas);
+        Self::setup_keyboard_shortcuts(&view.widget, &canvas);
 
         // Grab focus initially
         canvas.widget.grab_focus();

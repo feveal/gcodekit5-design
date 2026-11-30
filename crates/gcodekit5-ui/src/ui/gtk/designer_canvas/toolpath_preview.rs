@@ -129,8 +129,9 @@ fn shape_preview_toolpaths(
         Shape::Polygon(polygon) => generator.generate_polygon_contour(polygon, step_down),
         // Raster images are engraved line by line, not as a vector toolpath.
         Shape::RasterImage(_) => Vec::new(),
-        // Gears and sprockets go through their rendered outline, as in G-code.
-        Shape::Gear(_) | Shape::Sprocket(_) => {
+
+        // Gears, sprockets, and timing pulleys go through their rendered outline, as in G-code.
+        Shape::Gear(_) | Shape::Sprocket(_) | Shape::TimingPulley(_) => {
             let path = DesignPath::from_lyon_path(&effective_shape.render());
             if is_pocket {
                 generator.generate_path_pocket(&path, pocket_depth, step_down, step_in)
@@ -138,6 +139,7 @@ fn shape_preview_toolpaths(
                 generator.generate_path_contour(&path, step_down)
             }
         }
+
     }
 }
 

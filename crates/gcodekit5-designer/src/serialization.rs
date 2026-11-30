@@ -143,10 +143,16 @@ pub struct ShapeData {
     #[serde(default)]
     pub roller_diameter: f64,
     #[serde(default)]
-    pub hole_radius: f64,
+    pub hole_diameter: f64,
     /// Gear/sprocket reflection flag (see `DesignGear::mirrored`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mirrored: bool,
+    /// Gear/sprocket/pulley still matches its standard dimensions.
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    pub standard: bool,
+    /// Gear/sprocket/pulley render scale (1.0 when standard).
+    #[serde(default = "default_scale", skip_serializing_if = "is_one")]
+    pub scale: f64,
     #[serde(default)]
     pub thickness: f64,
     #[serde(default)]
@@ -192,6 +198,18 @@ pub struct ShapeData {
 
 fn default_true() -> bool {
     true
+}
+
+fn is_true(value: &bool) -> bool {
+    *value
+}
+
+fn default_scale() -> f64 {
+    1.0
+}
+
+fn is_one(value: &f64) -> bool {
+    (*value - 1.0).abs() < 1e-12
 }
 
 fn default_lock_aspect_ratio() -> bool {
@@ -431,6 +449,7 @@ impl DesignFile {
             Shape::Polygon(p) => (p.center.x, p.center.y),
             Shape::Gear(g) => (g.center.x, g.center.y),
             Shape::Sprocket(s) => (s.center.x, s.center.y),
+            Shape::TimingPulley(tp) => (tp.center.x, tp.center.y),
             Shape::RasterImage(r) => (r.center.x, r.center.y),
             Shape::Text(t) => (t.x, t.y),
             _ => ((x1 + x2) / 2.0, (y1 + y2) / 2.0),
@@ -463,6 +482,7 @@ impl DesignFile {
             ShapeType::Polygon => "polygon",
             ShapeType::Gear => "gear",
             ShapeType::Sprocket => "sprocket",
+            ShapeType::TimingPulley => "timing_pulley",
             ShapeType::RasterImage => "raster_image",
         };
 
@@ -507,23 +527,37 @@ impl DesignFile {
         let mut pressure_angle = 0.0;
         let mut pitch = 0.0;
         let mut roller_diameter = 0.0;
-        let mut hole_radius = 0.0;
+        let mut hole_diameter = 0.0;
         let mut mirrored = false;
+        let mut standard = true;
+        let mut scale = 1.0;
 
         match &obj.shape {
             Shape::Gear(g) => {
                 mirrored = g.mirrored;
+                standard = g.standard;
+                scale = g.scale;
                 teeth = g.teeth;
                 module = g.module;
                 pressure_angle = g.pressure_angle_deg;
-                hole_radius = g.hole_radius;
+                hole_diameter = g.hole_diameter;
             }
             Shape::Sprocket(s) => {
                 mirrored = s.mirrored;
+                standard = s.standard;
+                scale = s.scale;
                 teeth = s.teeth;
                 pitch = s.pitch;
                 roller_diameter = s.roller_diameter;
-                hole_radius = s.hole_radius;
+                hole_diameter = s.hole_diameter;
+            }
+            Shape::TimingPulley(tp) => {
+                mirrored = tp.mirrored;
+                standard = tp.standard;
+                scale = tp.scale;
+                teeth = tp.teeth;
+                pitch = tp.pitch;
+                hole_diameter = tp.hole_diameter;
             }
             _ => {}
         }
@@ -627,8 +661,10 @@ impl DesignFile {
             pressure_angle,
             pitch,
             roller_diameter,
-            hole_radius,
+            hole_diameter,
             mirrored,
+            standard,
+            scale,
             thickness: 0.0,
             depth: obj.pocket_depth,
             tab_size: 0.0,
@@ -762,8 +798,10 @@ impl DesignFile {
                 let center = Point::new(data.x, data.y);
                 let mut gear = DesignGear::new(center, data.module, data.teeth);
                 gear.pressure_angle_deg = data.pressure_angle;
-                gear.hole_radius = data.hole_radius;
+                gear.hole_diameter = data.hole_diameter;
                 gear.mirrored = data.mirrored;
+                gear.standard = data.standard;
+                gear.scale = data.scale;
                 gear.laser_params = laser_params;
                 Shape::Gear(gear)
             }
@@ -771,10 +809,27 @@ impl DesignFile {
                 let center = Point::new(data.x, data.y);
                 let mut sprocket = DesignSprocket::new(center, data.pitch, data.teeth);
                 sprocket.roller_diameter = data.roller_diameter;
-                sprocket.hole_radius = data.hole_radius;
+                sprocket.hole_diameter = data.hole_diameter;
                 sprocket.mirrored = data.mirrored;
+                sprocket.standard = data.standard;
+                sprocket.scale = data.scale;
                 sprocket.laser_params = laser_params;
                 Shape::Sprocket(sprocket)
+            }
+            "timing_pulley" => {
+                let center = Point::new(data.x, data.y);
+                let mut pulley = DesignTimingPulley::new(
+                    center,
+                    data.pitch,
+                    data.teeth,
+                    9.0,
+                    data.hole_diameter,
+                );
+                pulley.mirrored = data.mirrored;
+                pulley.standard = data.standard;
+                pulley.scale = data.scale;
+                pulley.laser_params = laser_params;
+                Shape::TimingPulley(pulley)
             }
             "raster_image" => {
                 let center = Point::new(data.x, data.y);
@@ -841,6 +896,7 @@ impl DesignFile {
             Shape::Polygon(s) => s.rotation = data.rotation,
             Shape::Gear(s) => s.rotation = data.rotation,
             Shape::Sprocket(s) => s.rotation = data.rotation,
+            Shape::TimingPulley(s) => s.rotation = data.rotation,
             Shape::RasterImage(s) => s.rotation = data.rotation,
         }
 
@@ -860,6 +916,7 @@ impl DesignFile {
             crate::model::ShapeType::Polygon => "Polygon",
             crate::model::ShapeType::Gear => "Gear",
             crate::model::ShapeType::Sprocket => "Sprocket",
+            crate::model::ShapeType::TimingPulley => "Timing Pulley",
             crate::model::ShapeType::RasterImage => "Raster Image",
         };
 

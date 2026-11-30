@@ -1,10 +1,26 @@
 ## [Unreleased] (2026-11-23)
 
+### Added
+- **Timing Pulley:** Is now an independent shape (`Shape::TimingPulley`, `DesignTimingPulley`), consistent with Gear and Sprocket. Previously it was a parametric `Path`.
+- **Standards:** New `standards.rs` / `standards.json` with the standard values for gears (modules, pressure angles), sprockets (chain standards) and timing pulleys (belt profiles), used to create these shapes.
+- **Gear / Sprocket / Timing Pulley:** New **Standard** check in the properties panel, shown to the right of the section title. Dragging a resize handle scales the shape (the parameters are kept), unticks the check and disables the shape's entries. Re-ticking it restores the standard dimensions as one undoable step. `standard` and `scale` are saved in design files; older files load as standard.
+- **Gear / Sprocket:** New **Hole Diameter** entry (default 10 mm, `0` = no hole).
+
 ### Changed
+- **Designer Toolbox:** Removed the separate gear, sprocket and timing pulley drawing tools. All three are now created the same way, through **Fast Shapes**.
+- **Gear / Sprocket / Timing Pulley:** The center hole is defined by its diameter (`hole_diameter`) instead of its radius. Saved gear and sprocket files keep their hole size.
+- **Translations:** Added "Hole Diameter:", "Chain Standard:", "Belt Profile:" and "Standard" to the `.po` files.
 - **File Processing Settings:** Unified arc linearization configuration into a single `Arc Segment Length (mm)` setting (`0` disables arc linearization; positive values enable it consistently across G-code generation, previews, and streaming), removing the redundant `Linearize Arcs` toggle and `Minimum Arc Length` field.
 - **Designer Warnings:** Removed the obsolete warning dialog and G-code comment notice for arc centers falling outside the machine working area.
 
+- **CAM Tools** The "Open" button has been removed from the right-hand panel; now, when you select a "CAM Tools" tool, its properties are displayed directly in the right-hand panel.
+
+- **Objects panel** The layer icon to the left of each object—which previously served no function—has been replaced by a visibility icon, which now allows you to hide or show the object. The object is hidden only on the screen; it remains present for G-code generation.
+
 ### Fixed
+- **Timing Pulley:** The hole Diameter entry no longer shows half the value.
+- **Gear / Sprocket:** The canvas now draws curved segments, so the center hole is visible.
+- **Tests:** `test_cam_depth_and_gcode` updated to the two-value return of `generate_gcode_with_warning_info`.
 - **Arc Generation (`ToolpathToGcode`):** Validated start and end radii using rounded output coordinates and actual emitted start positions (`current_xy`), automatically falling back to linear `G01` moves when radius mismatch exceeds `0.002 mm` to prevent GRBL `error:33` controller stalls.
 
 

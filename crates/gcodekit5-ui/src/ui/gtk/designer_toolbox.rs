@@ -31,11 +31,8 @@ pub enum DesignerTool {
     Ellipse = 4,
     Polyline = 5,
     Text = 6,
-    Pan = 7,
-    Triangle = 8,
-    Polygon = 9,
-    Gear = 10,
-    Sprocket = 11,
+    Triangle = 7,
+    Polygon = 8,
 }
 
 impl DesignerTool {
@@ -48,11 +45,8 @@ impl DesignerTool {
             DesignerTool::Ellipse => t!("Ellipse"),
             DesignerTool::Polyline => t!("Polyline"),
             DesignerTool::Text => t!("Text"),
-            DesignerTool::Pan => t!("Pan"),
             DesignerTool::Triangle => t!("Triangle"),
             DesignerTool::Polygon => t!("Polygon"),
-            DesignerTool::Gear => t!("Gear"),
-            DesignerTool::Sprocket => t!("Sprocket"),
         }
     }
 
@@ -65,11 +59,8 @@ impl DesignerTool {
             DesignerTool::Ellipse => "ellipse.svg",
             DesignerTool::Polyline => "polyline.svg",
             DesignerTool::Text => "text.svg",
-            DesignerTool::Pan => "grab.svg",
             DesignerTool::Triangle => "triangle.svg",
             DesignerTool::Polygon => "poligon.svg",
-            DesignerTool::Gear => "gear.svg",
-            DesignerTool::Sprocket => "sprocket.svg",
         }
     }
 
@@ -82,11 +73,8 @@ impl DesignerTool {
             DesignerTool::Ellipse => t!("Ellipse (E)"),
             DesignerTool::Polyline => t!("Polyline (P)"),
             DesignerTool::Text => t!("Text (T)"),
-            DesignerTool::Pan => t!("Pan (Space)"),
             DesignerTool::Triangle => t!("Triangle"),
             DesignerTool::Polygon => t!("Polygon"),
-            DesignerTool::Gear => t!("Gear"),
-            DesignerTool::Sprocket => t!("Sprocket"),
         }
     }
 }
@@ -206,7 +194,6 @@ impl DesignerToolbox {
 
         let tools = vec![
             DesignerTool::Select,
-            DesignerTool::Pan,
             DesignerTool::Rectangle,
             DesignerTool::Circle,
             DesignerTool::Line,
@@ -215,8 +202,6 @@ impl DesignerToolbox {
             DesignerTool::Polygon,
             DesignerTool::Polyline,
             DesignerTool::Text,
-            DesignerTool::Gear,
-            DesignerTool::Sprocket,
         ];
 
         let grid = gtk4::Grid::builder()
@@ -796,13 +781,7 @@ impl DesignerToolbox {
 
         scrolled.set_child(Some(&content_box));
         main_container.append(&scrolled);
-        /*
-                // Add separator
-                let separator = gtk4::Separator::new(Orientation::Horizontal);
-                separator.set_margin_top(10);
-                separator.set_margin_bottom(10);
-                main_container.append(&separator);
-        */
+
         Rc::new(Self {
             widget: main_container,
             current_tool,

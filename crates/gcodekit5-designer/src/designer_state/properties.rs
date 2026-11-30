@@ -4,7 +4,7 @@ use super::DesignerState;
 use crate::Rectangle;
 use crate::canvas::DrawingObject;
 use crate::commands::*;
-use crate::model::{DesignerShape, ParametricPathSource, Shape};
+use crate::model::{DesignerShape, Shape};
 use crate::shapes::OperationType;
 
 impl DesignerState {
@@ -334,6 +334,7 @@ impl DesignerState {
                     crate::model::Shape::Polygon(s) => s.rotation = rotation,
                     crate::model::Shape::Gear(s) => s.rotation = rotation,
                     crate::model::Shape::Sprocket(s) => s.rotation = rotation,
+                    crate::model::Shape::TimingPulley(s) => s.rotation = rotation,
                     crate::model::Shape::RasterImage(s) => s.rotation = rotation,
                 }
                 true
@@ -465,74 +466,130 @@ impl DesignerState {
         }
     }
 
-    /// Sets timing pulley properties for selected parametric path shapes.
-    pub fn set_selected_timing_pulley_properties(
-        &mut self,
-        pitch: f64,
-        teeth: usize,
-        belt_width: f64,
-        hole_radius: f64,
-    ) {
+    /// Sets the center hole diameter (0 = no hole) of the selected gears.
+    pub fn set_selected_gear_hole_diameter(&mut self, hole_diameter: f64) {
+        self.set_selected_hole_diameter(hole_diameter, "Change Gear Hole");
+    }
+
+    /// Sets the center hole diameter (0 = no hole) of the selected sprockets.
+    pub fn set_selected_sprocket_hole_diameter(&mut self, hole_diameter: f64) {
+        self.set_selected_hole_diameter(hole_diameter, "Change Sprocket Hole");
+    }
+
+    fn set_selected_hole_diameter(&mut self, hole_diameter: f64, name: &str) {
         let mut commands = Vec::new();
         for obj in self.canvas.shapes_mut() {
             if !obj.selected {
                 continue;
             }
-
-            let Shape::Path(path) = &obj.shape else {
-                continue;
-            };
-
-            let Some(ParametricPathSource::TimingPulley {
-                pitch: old_pitch,
-                teeth: old_teeth,
-                belt_width: old_belt_width,
-                hole_radius: old_hole_radius,
-            }) = &path.parametric_source
-            else {
-                continue;
-            };
-
-            if (old_pitch - pitch).abs() <= f64::EPSILON
-                && *old_teeth == teeth
-                && (old_belt_width - belt_width).abs() <= f64::EPSILON
-                && (old_hole_radius - hole_radius).abs() <= f64::EPSILON
-            {
-                continue;
-            }
-
-            let (x1, y1, x2, y2) = path.bounds();
-            let center = crate::model::Point::new((x1 + x2) * 0.5, (y1 + y2) * 0.5);
-            let regenerated = crate::parametric_shapes::generate_timing_pulley(
-                center,
-                pitch,
-                teeth,
-                belt_width,
-                hole_radius,
-            );
-
-            let mut new_path = crate::model::DesignPath::from_lyon_path(&regenerated);
-            new_path.rotation = path.rotation;
-            new_path.closed = path.closed;
-            new_path.lock_aspect_ratio = path.lock_aspect_ratio;
-            new_path.laser_params = path.laser_params;
-            new_path.parametric_source = Some(ParametricPathSource::TimingPulley {
-                pitch,
-                teeth,
-                belt_width,
-                hole_radius,
-            });
-
             let mut new_obj = obj.clone();
-            new_obj.shape = Shape::Path(new_path);
-
-            commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
-                id: obj.id,
-                old_state: obj.clone(),
-                new_state: new_obj,
+            let changed = match (&obj.shape, &mut new_obj.shape) {
+                (crate::model::Shape::Gear(old), crate::model::Shape::Gear(new))
+                    if name.contains("Gear") =>
+                {
+                    new.hole_diameter = hole_diameter;
+                    (old.hole_diameter - hole_diameter).abs() > f64::EPSILON
+                }
+                (crate::model::Shape::Sprocket(old), crate::model::Shape::Sprocket(new))
+                    if name.contains("Sprocket") =>
+                {
+                    new.hole_diameter = hole_diameter;
+                    (old.hole_diameter - hole_diameter).abs() > f64::EPSILON
+                }
+                _ => false,
+            };
+            if changed {
+                commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: obj.id,
+                    old_state: obj.clone(),
+                    new_state: new_obj,
+                }));
+            }
+        }
+        if !commands.is_empty() {
+            self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+                commands,
+                name: name.to_string(),
             }));
         }
+    }
 
+    /// Restores the standard dimensions of selected gears, sprockets and timing
+    /// pulleys that were scaled by hand, as one undoable step.
+    pub fn restore_selected_standard(&mut self) {
+        let mut commands = Vec::new();
+        for obj in self.canvas.shapes_mut() {
+            if !obj.selected {
+                continue;
+            }
+            let mut new_obj = obj.clone();
+            let changed = match &mut new_obj.shape {
+                crate::model::Shape::Gear(s) => {
+                    let was = s.standard;
+                    (s.standard, s.scale) = (true, 1.0);
+                    !was
+                }
+                crate::model::Shape::Sprocket(s) => {
+                    let was = s.standard;
+                    (s.standard, s.scale) = (true, 1.0);
+                    !was
+                }
+                crate::model::Shape::TimingPulley(s) => {
+                    let was = s.standard;
+                    (s.standard, s.scale) = (true, 1.0);
+                    !was
+                }
+                _ => false,
+            };
+            if changed {
+                commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: obj.id,
+                    old_state: obj.clone(),
+                    new_state: new_obj,
+                }));
+            }
+        }
+        if !commands.is_empty() {
+            let cmd = DesignerCommand::CompositeCommand(CompositeCommand {
+                commands,
+                name: "Restore Standard".to_string(),
+            });
+            self.push_command(cmd);
+        }
+    }
+
+    /// Sets timing pulley properties for selected timing pulley shapes.
+    pub fn set_selected_timing_pulley_properties(
+        &mut self,
+        pitch: f64,
+        teeth: usize,
+        belt_width: f64,
+        hole_diameter: f64,
+    ) {
+        let mut commands = Vec::new();
+        for obj in self.canvas.shapes_mut() {
+            if obj.selected
+                && let crate::model::Shape::TimingPulley(tp) = &obj.shape
+                && ((tp.pitch - pitch).abs() > f64::EPSILON
+                    || tp.teeth != teeth
+                    || (tp.belt_width - belt_width).abs() > f64::EPSILON
+                    || (tp.hole_diameter - hole_diameter).abs() > f64::EPSILON)
+            {
+                let mut new_obj = obj.clone();
+                if let crate::model::Shape::TimingPulley(new_tp) = &mut new_obj.shape {
+                    new_tp.pitch = pitch;
+                    new_tp.teeth = teeth;
+                    new_tp.belt_width = belt_width;
+                    new_tp.hole_diameter = hole_diameter;
+                }
+
+                commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: obj.id,
+                    old_state: obj.clone(),
+                    new_state: new_obj,
+                }));
+            }
+        }
         if !commands.is_empty() {
             let cmd = DesignerCommand::CompositeCommand(CompositeCommand {
                 commands,

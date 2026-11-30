@@ -3067,3 +3067,39 @@ msgstr "Calculadoras"
 
 msgid "Maintenance"
 msgstr "Mantenimiento"
+
+msgid "Hole Diameter:"
+msgstr "Diámetro del agujero:"
+
+msgid "Chain Standard:"
+msgstr "Norma de cadena:"
+
+msgid "Belt Profile:"
+msgstr "Perfil de correa:"
+
+msgid "Standard"
+msgstr "Estándar"
+
+msgid "Middle-click and drag - Pan"
+msgstr "Click Botón central y arrastar - Encuadre"
+
+msgid "Ctrl+Z / Ctrl+Y  —  Undo / Redo"
+msgstr "Ctrl+Z / Ctrl+Y  —  Deshacer / Rehacer"
+
+msgid "Ctrl+C / Ctrl+V  —  Copy / Paste"
+msgstr "Ctrl+C / Ctrl+V  —  Copiar / Pegar"
+
+msgid "Delete  —  Delete selection"
+msgstr "Suprimir  —  Borra la selección"
+
+msgid "F  —  Fit to Content"
+msgstr "F  —  Ajusta al contenido"
+
+msgid "R  —  Fit to Viewport"
+msgstr "R  —  Ajusta a la pantalla"
+
+msgid "D  —  Fit to Device Working Area"
+msgstr "D  —  Ajusta al área de trabajo"
+
+
+
