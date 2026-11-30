@@ -139,7 +139,6 @@ fn shape_preview_toolpaths(
                 generator.generate_path_contour(&path, step_down)
             }
         }
-
     }
 }
 
