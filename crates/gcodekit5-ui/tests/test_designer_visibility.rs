@@ -1,5 +1,7 @@
 //! Tests the designer object-list visibility control.
 
+#![allow(clippy::unwrap_used)]
+
 use gcodekit5_core::shared;
 use gcodekit5_designer::DesignerState;
 use gcodekit5_ui::ui::gtk::designer_layers::LayersPanel;

@@ -4,6 +4,8 @@
 //! G-code modal/line-number output, Bezier-to-arc fitting, shape ID allocation,
 //! save/load round-trips, mirror undo, and SVG/DXF import parsing.
 
+#![allow(clippy::unwrap_used)]
+
 use gcodekit5_core::Units;
 use gcodekit5_designer::designer_state::MachineMode;
 use gcodekit5_designer::model::{

@@ -1,5 +1,7 @@
 //! Tests persistence of per-object CAM cutter offset modes in GCKD files.
 
+#![allow(clippy::unwrap_used)]
+
 use gcodekit5_designer::DesignerState;
 use gcodekit5_designer::model::{DesignRectangle, ToolOffsetMode};
 use gcodekit5_designer::serialization::{DesignFile, ShapeData};
