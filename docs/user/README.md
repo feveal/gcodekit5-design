@@ -68,9 +68,4 @@ Welcome to the GCodeKit5 User Guide. This documentation covers all features of G
 
 ---
 
-## Getting Help
 
-- **Built-in Help**: Use the Help menu or press the Help button on any panel
-- **GitHub Issues**: [Report bugs or request features](https://github.com/thawkins/gcodekit5/issues)
-- **Discussions**: [Ask questions and share ideas](https://github.com/thawkins/gcodekit5/discussions)
-- **Email**: tim.thawkins@gmail.com
