@@ -3097,3 +3097,21 @@ msgstr "Standard"
 
 msgid "Middle-click and drag - Pan"
 msgstr "Fai clic sul pulsante centrale e trascina - Inquadratura"
+
+msgid "Ctrl+Z / Ctrl+Y  —  Undo / Redo"
+msgstr "Ctrl+Z/Ctrl+Y: Annulla / Ripristina"
+
+msgid "Ctrl+C / Ctrl+V  —  Copy / Paste"
+msgstr "Ctrl+C / Ctrl+V — Copia / Incolla"
+
+msgid "Delete  —  Delete selection"
+msgstr "Elimina — Elimina selezione"
+
+msgid "F  —  Fit to Content"
+msgstr "F — Adatta al contenuto"
+
+msgid "R  —  Fit to Viewport"
+msgstr "R — Adatta alla finestra"
+
+msgid "D  —  Fit to Device Working Area"
+msgstr "D — Adatta all'area di lavoro"

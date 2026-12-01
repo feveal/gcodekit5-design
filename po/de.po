@@ -3096,3 +3096,21 @@ msgstr "Standard"
 
 msgid "Middle-click and drag - Pan"
 msgstr "Mittlere Maustaste klicken und ziehen – Bildausschnitt"
+
+msgid "Ctrl+Z / Ctrl+Y  —  Undo / Redo"
+msgstr "Strg+Z / Strg+Y – Rückgängig machen/Wiederholen"
+
+msgid "Ctrl+C / Ctrl+V  —  Copy / Paste"
+msgstr "Strg+C / Strg+V  —  Kopieren / Einfügen"
+
+msgid "Delete  —  Delete selection"
+msgstr "Löschen — Auswahl löschen"
+
+msgid "F  —  Fit to Content"
+msgstr "F — An Inhalt anpassen"
+
+msgid "R  —  Fit to Viewport"
+msgstr "R — An Ansichtsfenster anpassen"
+
+msgid "D  —  Fit to Device Working Area"
+msgstr "D — An den Arbeitsbereich anpassen"
