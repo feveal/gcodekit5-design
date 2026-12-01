@@ -914,10 +914,7 @@ impl DesignerState {
             crate::model::Shape::TimingPulley(timming_pulley) => {
                 gcode.push_str(&format!(
                     "; Sprocket: Center ({:.3}, {:.3}), Pitch: {:.3}, Teeth: {}\n",
-                    timming_pulley.center.x,
-                    timming_pulley.center.y,
-                    timming_pulley.pitch,
-                    timming_pulley.teeth
+                    timming_pulley.center.x, timming_pulley.center.y, timming_pulley.pitch, timming_pulley.teeth
                 ));
             }
             crate::model::Shape::RasterImage(raster) => {

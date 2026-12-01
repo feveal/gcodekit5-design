@@ -1426,7 +1426,7 @@ msgid "Keyboard Shortcuts"
 msgstr "Atajos de teclado"
 
 msgid "Designer shortcuts"
-msgstr "Atajos de diseño"
+msgstr "Atajos de Diseñador"
 
 msgid "Right click for context menu"
 msgstr "Botón derecho para menú contextual"
@@ -2941,8 +2941,23 @@ msgstr "Shift+botón izq.+arrastrar: Encuadre"
 msgid "Mouse wheel: Zoom+/-"
 msgstr "Rueda del Ratón: Zoom +/-"
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
-msgstr "Ctrl+Rueda ratón: Zoom rápido+/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr "Alt+Rueda ratón: Zoom rápido+/-"
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr "Shift+Rueda ratón: Desplazamiento horizontal"
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr "Ctrl+Rueda ratón: Desplazamiento vertical"
+
+msgid "2D mode"
+msgstr "Modo 2D"
+
+msgid "3D mode"
+msgstr "Modo 3D"
+
+msgid "Left Button+Drag: Pan"
+msgstr "Botón izq.+arrastrar: Encuadre"
 
 msgid "Left Button+Drag: Orbit"
 msgstr "Botón izq.+arrastrar: Orbita"

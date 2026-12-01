@@ -2857,7 +2857,22 @@ msgstr ""
 msgid "Mouse wheel: Zoom+/-"
 msgstr ""
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr ""
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr ""
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr ""
+
+msgid "2D mode"
+msgstr ""
+
+msgid "3D mode"
+msgstr ""
+
+msgid "Left Button+Drag: Pan"
 msgstr ""
 
 msgid "Left Button+Drag: Orbit"

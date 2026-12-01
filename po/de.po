@@ -2938,8 +2938,23 @@ msgstr "Umschalt+Linke Taste+Ziehen: Verschieben"
 msgid "Mouse wheel: Zoom+/-"
 msgstr "Mausrad: Zoom +/-"
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
-msgstr "Strg+Mausrad: Schnellzoom +/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr "Alt+Mausrad: Schnellzoom +/-"
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr "Umschalt+Mausrad: Horizontal scrollen"
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr "Strg+Mausrad: Vertikal scrollen"
+
+msgid "2D mode"
+msgstr "2D-Modus"
+
+msgid "3D mode"
+msgstr "3D-Modus"
+
+msgid "Left Button+Drag: Pan"
+msgstr "Linke Taste+Ziehen: Verschieben"
 
 msgid "Left Button+Drag: Orbit"
 msgstr "Linke Taste+Ziehen: Drehen"

@@ -19,9 +19,14 @@ When a G-code file is loaded, the visualizer shows:
 
 | Action | Control |
 |--------|---------|
-| **Rotate** | Click and drag |
-| **Zoom** | Scroll wheel |
-| **Pan** | Middle-click and drag |
+| **Rotate** | Left button and drag (3D view) |
+| **Zoom** | Mouse wheel (towards the pointer) |
+| **Fast zoom** | Alt + mouse wheel |
+| **Pan** | Middle button and drag, or Shift + left button and drag |
+| **Scroll horizontally** | Shift + mouse wheel |
+| **Scroll vertically** | Ctrl + mouse wheel |
+
+The Designer uses the same wheel and middle-button controls.
 
 ### NavCube
 

@@ -2933,8 +2933,23 @@ msgstr "Shift+botão esquerdo+arrastar: deslocar"
 msgid "Mouse wheel: Zoom+/-"
 msgstr "Roda do rato: zoom +/-"
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
-msgstr "Ctrl+roda do rato: zoom rápido +/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr "Alt+roda do rato: zoom rápido +/-"
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr "Shift+roda do rato: deslocamento horizontal"
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr "Ctrl+roda do rato: deslocamento vertical"
+
+msgid "2D mode"
+msgstr "Modo 2D"
+
+msgid "3D mode"
+msgstr "Modo 3D"
+
+msgid "Left Button+Drag: Pan"
+msgstr "Botão esquerdo+arrastar: deslocar"
 
 msgid "Left Button+Drag: Orbit"
 msgstr "Botão esquerdo+arrastar: orbitar"

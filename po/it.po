@@ -2939,8 +2939,23 @@ msgstr "Maiusc+tasto sinistro+trascina: sposta"
 msgid "Mouse wheel: Zoom+/-"
 msgstr "Rotellina: zoom +/-"
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
-msgstr "Ctrl+rotellina: zoom rapido +/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr "Alt+rotellina: zoom rapido +/-"
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr "Maiusc+rotellina: scorrimento orizzontale"
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr "Ctrl+rotellina: scorrimento verticale"
+
+msgid "2D mode"
+msgstr "Modalità 2D"
+
+msgid "3D mode"
+msgstr "Modalità 3D"
+
+msgid "Left Button+Drag: Pan"
+msgstr "Tasto sinistro+trascina: sposta"
 
 msgid "Left Button+Drag: Orbit"
 msgstr "Tasto sinistro+trascina: orbita"

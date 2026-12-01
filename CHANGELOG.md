@@ -1,3 +1,15 @@
+## [Unreleased] (2026-12-01)
+
+### Changed
+- **Mouse controls:** Designer and Visualizer now share the same scheme: wheel zooms towards the pointer, middle-button drag pans, Shift+wheel scrolls horizontally and Ctrl+wheel scrolls vertically. In the Visualizer, Alt+wheel is a fast zoom, Shift+left drag stays as an alternative pan, and wheel up zooms in (it was inverted relative to the Designer).
+- **Visualizer zoom:** The step is proportional to the camera distance, so zooming is no longer slow when far away. The Ctrl x5 zoom multiplier was removed.
+- **Visualizer view mode:** Generating G-code in the Designer selects the 2D view for Laser 2D designs and the 3D view for CNC 3D designs.
+- **Help popovers and translations:** Designer and Visualizer help list the new mouse controls; `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot` updated. User docs (`30-visualizer.md`, `90-shortcuts.md`) and SPEC.md updated.
+
+### Fixed
+- **Designer shortcuts:** Zoom +/-, F, R and D (and the other canvas shortcuts) no longer stop working after focus leaves the canvas, for example after opening the help popover. Text entries keep their keys.
+- **Designer zoom:** Zoom towards the pointer used the snapped canvas position as anchor; it now uses the real pointer position and respects the zoom limits.
+
 ## [Unreleased] (2026-11-23)
 
 ### Added

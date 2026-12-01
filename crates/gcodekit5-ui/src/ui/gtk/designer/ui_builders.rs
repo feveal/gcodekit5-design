@@ -370,8 +370,24 @@ impl DesignerView {
             help_box.set_margin_end(12);
             help_box.set_margin_top(12);
             help_box.set_margin_bottom(12);
-            help_box.append(&Label::new(Some(&t!("Designer shortcuts"))));
+
+            // Help header
+            let mode_heading = |text: &str| {
+                let label = Label::new(Some(text));
+                label.add_css_class("heading");
+                label.set_margin_top(6);
+                label
+            };
+
+            help_box.append(&mode_heading(&t!("Designer shortcuts")));
             help_box.append(&Label::new(Some(&t!("Middle-click and drag - Pan"))));
+            help_box.append(&Label::new(Some(&t!("Mouse wheel: Zoom+/-"))));
+            help_box.append(&Label::new(Some(&t!(
+                "Shift+Mouse wheel: Scroll horizontally"
+            ))));
+            help_box.append(&Label::new(Some(&t!(
+                "Ctrl+Mouse wheel: Scroll vertically"
+            ))));
             help_box.append(&Label::new(Some(&t!("Ctrl+Z / Ctrl+Y  —  Undo / Redo"))));
             help_box.append(&Label::new(Some(&t!("Ctrl+C / Ctrl+V  —  Copy / Paste"))));
             help_box.append(&Label::new(Some(&t!("Delete  —  Delete selection"))));

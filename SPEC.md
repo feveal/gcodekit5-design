@@ -4,6 +4,15 @@
 **Last Updated**: 2026-11-11
 **Status**: Beta Release
 
+### Unreleased (2026-12-01) - Unified Designer/Visualizer Controls
+- ✅ **Mouse controls**
+  - Designer and Visualizer share one scheme: wheel zooms towards the pointer, middle-button drag pans, Shift+wheel scrolls horizontally, Ctrl+wheel scrolls vertically. Visualizer: Alt+wheel is a fast zoom; Shift+left drag remains an alternative pan.
+  - Visualizer zoom is proportional to the camera distance; wheel up zooms in, as in the Designer.
+  - Designer zoom anchors on the real pointer position (no longer the snapped canvas position).
+- ✅ **Designer shortcuts**: keyboard shortcuts keep working after focus leaves the canvas (e.g. after opening the help popover); text entries keep their keys.
+- ✅ **Visualizer view mode**: generating G-code selects the 2D view for a Laser 2D design and the 3D view for a CNC 3D design.
+- ✅ **Help popovers and translations** updated with the new controls (`es`, `de`, `fr`, `it`, `pt`, `.pot`).
+
 ### Unreleased (2026-11-11) - Visualiser 2D/3D Toggle
 - ✅ **Visualizer**
   - 2D/3D toggle in the sidebar: 2D is the locked orthographic top view with left-drag pan and no nav cube; 3D is the isometric view with free orbit.
@@ -1599,9 +1608,10 @@ G54                ; Back to work coordinates
   - Synchronized with UI layout for pixel-perfect rendering
 
 **Controls**:
-- Mouse drag: Rotate view
-- Mouse wheel: Zoom in/out
-- Right-click drag: Pan
+- Mouse drag: Rotate view (left button, 3D view)
+- Mouse wheel: Zoom in/out towards the pointer (Alt+wheel: fast zoom)
+- Middle-button drag: Pan (also Shift+left drag)
+- Shift+wheel / Ctrl+wheel: Scroll horizontally / vertically
 - View presets: Top, Front, Side, Isometric, Fit
 - Reset view button
 - Toggle grid
@@ -1967,6 +1977,12 @@ See [FIRMWARE_CAPABILITIES_DATABASE.md](docs/FIRMWARE_CAPABILITIES_DATABASE.md) 
 **Document Status**: Draft for Review
 **Last Updated**: 2024-10-21
 **Next Review**: Upon completion of Phase 1 implementation
+
+## Designer object visibility
+
+- The Objects panel provides a per-object eye button. Visibility is persisted
+  with the design and affects the canvas, not toolpath or G-code generation.
+- Designs without visibility data open with all objects visible.
 
 ## Designer UI Updates (November 2025)
 

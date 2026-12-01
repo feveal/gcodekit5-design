@@ -2947,8 +2947,23 @@ msgstr "Maj+bouton gauche+glisser : déplacer"
 msgid "Mouse wheel: Zoom+/-"
 msgstr "Molette : zoom +/-"
 
-msgid "Ctrl+Mouse wheel: Fast Zoom+/-"
-msgstr "Ctrl+molette : zoom rapide +/-"
+msgid "Alt+Mouse wheel: Fast Zoom+/-"
+msgstr "Alt+molette : zoom rapide +/-"
+
+msgid "Shift+Mouse wheel: Scroll horizontally"
+msgstr "Maj+molette : défilement horizontal"
+
+msgid "Ctrl+Mouse wheel: Scroll vertically"
+msgstr "Ctrl+molette : défilement vertical"
+
+msgid "2D mode"
+msgstr "Mode 2D"
+
+msgid "3D mode"
+msgstr "Mode 3D"
+
+msgid "Left Button+Drag: Pan"
+msgstr "Bouton gauche+glisser : panoramique"
 
 msgid "Left Button+Drag: Orbit"
 msgstr "Bouton gauche+glisser : orbite"

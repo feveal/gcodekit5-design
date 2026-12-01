@@ -14,5 +14,6 @@
             "approve": true,
             "matchCommandLine": true
         }
-    }
+    },
+    "workbench.colorCustomizations": {}
 }

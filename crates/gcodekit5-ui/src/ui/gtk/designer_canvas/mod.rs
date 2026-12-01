@@ -342,19 +342,30 @@ impl DesignerCanvas {
         });
         widget.add_controller(motion_ctrl);
 
-        // Scroll to pan (Ctrl+Scroll to zoom) — matches Visualizer
+        // Wheel zooms at the pointer, Shift+wheel scrolls horizontally and
+        // Ctrl+wheel scrolls vertically — matches Visualizer
         let scroll_ctrl =
             gtk4::EventControllerScroll::new(gtk4::EventControllerScrollFlags::BOTH_AXES);
         let canvas_scroll = canvas.clone();
+        // Raw pointer position in the same (y-up) screen space as the viewport pan;
+        // `mouse_pos` holds snapped canvas coordinates and cannot anchor the zoom.
+        let scroll_anchor = Rc::new(std::cell::Cell::new((0.0_f64, 0.0_f64)));
+        let anchor_motion = EventControllerMotion::new();
+        {
+            let scroll_anchor = scroll_anchor.clone();
+            let widget_anchor = widget.clone();
+            anchor_motion.connect_motion(move |_, x, y| {
+                scroll_anchor.set((x, widget_anchor.height() as f64 - y));
+            });
+        }
+        widget.add_controller(anchor_motion);
         scroll_ctrl.connect_scroll(move |ctrl, dx, dy| {
-            let is_ctrl = ctrl
-                .current_event_state()
-                .contains(ModifierType::CONTROL_MASK);
-            if is_ctrl {
-                // Obtener la posición del puntero en coordenadas de canvas
-                let (mouse_x, mouse_y) = *canvas_scroll.mouse_pos.borrow();
+            let modifiers = ctrl.current_event_state();
+            let is_ctrl = modifiers.contains(ModifierType::CONTROL_MASK);
+            let is_shift = modifiers.contains(ModifierType::SHIFT_MASK);
+            if !is_ctrl && !is_shift && dy != 0.0 {
+                let (anchor_x, anchor_y) = scroll_anchor.get();
 
-                // Obtener el estado actual del zoom y pan
                 let (current_zoom, pan_x, pan_y) = {
                     let state = canvas_scroll.state.borrow();
                     (
@@ -364,22 +375,20 @@ impl DesignerCanvas {
                     )
                 };
 
-                // Calcular el factor de zoom
                 let zoom_factor = if dy > 0.0 { 1.0 / 1.2 } else { 1.2 };
-                let new_zoom = current_zoom * zoom_factor;
 
-                // Calcular la nueva posición del pan para centrar el zoom en el punto del mouse
-                // Ecuación: pan_new = pan_old + (mouse - pan_old) * (1 - zoom_factor)
-                let new_pan_x = pan_x + (mouse_x - pan_x) * (1.0 - zoom_factor);
-                let new_pan_y = pan_y + (mouse_y - pan_y) * (1.0 - zoom_factor);
-
-                // Aplicar el zoom y pan
-                {
+                // Apply the zoom first and use the zoom actually set (it is clamped),
+                // so the point under the pointer stays fixed:
+                // pan_new = anchor - (anchor - pan_old) * ratio
+                let (new_pan_x, new_pan_y) = {
                     let mut state = canvas_scroll.state.borrow_mut();
-                    state.canvas.set_zoom(new_zoom);
+                    state.canvas.set_zoom(current_zoom * zoom_factor);
+                    let ratio = state.canvas.zoom() / current_zoom;
+                    let new_pan_x = anchor_x - (anchor_x - pan_x) * ratio;
+                    let new_pan_y = anchor_y - (anchor_y - pan_y) * ratio;
                     state.canvas.set_pan(new_pan_x, new_pan_y);
-                }
-
+                    (new_pan_x, new_pan_y)
+                };
                 // Actualizar los adjustments
                 if let Some(adj) = canvas_scroll.hadjustment.borrow().as_ref() {
                     adj.set_value(-new_pan_x);
@@ -391,12 +400,20 @@ impl DesignerCanvas {
                 canvas_scroll.widget.queue_draw();
             } else {
                 let pan_step = 20.0;
+                // Shift+wheel may arrive as a vertical delta; map it to horizontal.
+                let (scroll_x, scroll_y) = if is_ctrl {
+                    (0.0, dy)
+                } else if is_shift {
+                    (if dx != 0.0 { dx } else { dy }, 0.0)
+                } else {
+                    (dx, dy)
+                };
                 let mut state = canvas_scroll.state.borrow_mut();
                 let pan_x = state.canvas.pan_x();
                 let pan_y = state.canvas.pan_y();
                 state
                     .canvas
-                    .set_pan(pan_x - dx * pan_step, pan_y + dy * pan_step);
+                    .set_pan(pan_x - scroll_x * pan_step, pan_y + scroll_y * pan_step);
                 let pan_x = state.canvas.pan_x();
                 let pan_y = state.canvas.pan_y();
                 drop(state);

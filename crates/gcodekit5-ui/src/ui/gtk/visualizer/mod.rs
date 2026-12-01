@@ -270,6 +270,8 @@ pub struct GcodeVisualizer {
     pub(crate) fit_btn_3d: Button,
     /// True while the 2D view mode is selected (top view, left-drag pans).
     view_2d: Rc<std::cell::Cell<bool>>,
+    view_2d_btn: CheckButton,
+    view_3d_btn: CheckButton,
     gcode_debounce: Shared<GcodeDebounce>,
     run_preview_points: Shared<Vec<(f32, f32, f32)>>,
     run_preview_index: Shared<usize>,
@@ -1252,13 +1254,29 @@ impl GcodeVisualizer {
             help_box.set_margin_end(12);
             help_box.set_margin_top(12);
             help_box.set_margin_bottom(12);
-            help_box.append(&Label::new(Some(&t!(
-                "* Use mouse to orbit, pan and zoom *"
-            ))));
-            help_box.append(&Label::new(Some(&t!("Shift+Left button+Drag: Pan"))));
+
+            help_box.append(&Label::new(Some(&t!("Middle-click and drag - Pan"))));
             help_box.append(&Label::new(Some(&t!("Mouse wheel: Zoom+/-"))));
-            help_box.append(&Label::new(Some(&t!("Ctrl+Mouse wheel: Fast Zoom+/-"))));
+            help_box.append(&Label::new(Some(&t!("Alt+Mouse wheel: Fast Zoom+/-"))));
+            help_box.append(&Label::new(Some(&t!(
+                "Shift+Mouse wheel: Scroll horizontally"
+            ))));
+            help_box.append(&Label::new(Some(&t!(
+                "Ctrl+Mouse wheel: Scroll vertically"
+            ))));
+
+            // Controls that differ between the two view modes.
+            let mode_heading = |text: &str| {
+                let label = Label::new(Some(text));
+                label.add_css_class("heading");
+                label.set_margin_top(6);
+                label
+            };
+            help_box.append(&mode_heading(&t!("2D mode")));
+            help_box.append(&Label::new(Some(&t!("Left Button+Drag: Pan"))));
+            help_box.append(&mode_heading(&t!("3D mode")));
             help_box.append(&Label::new(Some(&t!("Left Button+Drag: Orbit"))));
+            help_box.append(&Label::new(Some(&t!("Shift+Left button+Drag: Pan"))));
 
             help_popover.set_child(Some(&help_box));
         }
@@ -3032,6 +3050,7 @@ impl GcodeVisualizer {
 
         // 3D Input Handling
         let gesture_drag = GestureDrag::new();
+        gesture_drag.set_button(1);
         let camera_drag = camera.clone();
         let gl_area_drag = gl_area.clone();
 
@@ -3136,28 +3155,95 @@ impl GcodeVisualizer {
             }
         };
 
-        let scroll_3d = EventControllerScroll::new(EventControllerScrollFlags::VERTICAL);
+        // Wheel zooms at the pointer, Shift+wheel scrolls horizontally and
+        // Ctrl+wheel scrolls vertically — matches Designer
+        let scroll_3d = EventControllerScroll::new(EventControllerScrollFlags::BOTH_AXES);
         let camera_scroll = camera.clone();
         let gl_area_scroll = gl_area.clone();
         let update_scroll_3d = update_3d_scrollbars.clone();
 
-        scroll_3d.connect_scroll(move |controller, _dx, dy| {
+        let pointer_pos = shared((0.0f64, 0.0f64));
+        let motion_3d = gtk4::EventControllerMotion::new();
+        {
+            let pointer_pos = pointer_pos.clone();
+            motion_3d.connect_motion(move |_, x, y| {
+                *pointer_pos.borrow_mut() = (x, y);
+            });
+        }
+        gl_area.add_controller(motion_3d);
+
+        scroll_3d.connect_scroll(move |controller, dx, dy| {
+            let modifiers = controller.current_event_state();
+            let is_ctrl = modifiers.contains(gtk4::gdk::ModifierType::CONTROL_MASK);
+            let is_shift = modifiers.contains(gtk4::gdk::ModifierType::SHIFT_MASK);
+            let is_alt = modifiers.contains(gtk4::gdk::ModifierType::ALT_MASK);
             let mut cam = camera_scroll.borrow_mut();
 
-            let is_ctrl = controller
-                .current_event_state()
-                .contains(gtk4::gdk::ModifierType::CONTROL_MASK);
-
-            let base_sensitivity = 5.0;
-            let multiplier = if is_ctrl { 5.0 } else { 1.0 };
-
-            cam.zoom(dy as f32 * base_sensitivity * multiplier);
+            if !is_ctrl && !is_shift && dy != 0.0 {
+                let width = gl_area_scroll.width() as f64;
+                let height = gl_area_scroll.height() as f64;
+                let (x, y) = *pointer_pos.borrow();
+                let (ndc_x, ndc_y) = if width > 0.0 && height > 0.0 {
+                    (
+                        (x / width * 2.0 - 1.0) as f32,
+                        (1.0 - y / height * 2.0) as f32,
+                    )
+                } else {
+                    (0.0, 0.0)
+                };
+                // Wheel up (negative dy) zooms in, as in the Designer. The step is a
+                // fraction of the distance so zooming is not slow when far away;
+                // Alt multiplies it for fast zooming.
+                let fraction = if is_alt { 0.5 } else { 0.1 };
+                let delta = -dy as f32 * cam.distance * fraction;
+                cam.zoom_at(delta, ndc_x, ndc_y);
+            } else {
+                let scroll_step = 20.0;
+                // Shift+wheel may arrive as a vertical delta; map it to horizontal.
+                let (scroll_x, scroll_y) = if is_ctrl {
+                    (0.0, dy)
+                } else if is_shift {
+                    (if dx != 0.0 { dx } else { dy }, 0.0)
+                } else {
+                    (dx, dy)
+                };
+                cam.pan(
+                    -scroll_x as f32 * scroll_step,
+                    -scroll_y as f32 * scroll_step,
+                );
+            }
             drop(cam);
             update_scroll_3d();
             gl_area_scroll.queue_render();
             gtk4::glib::Propagation::Stop
         });
         gl_area.add_controller(scroll_3d);
+
+        // Middle button drag pans, as in the Designer
+        let pan_drag = GestureDrag::new();
+        pan_drag.set_button(2);
+        let last_pan_pos = shared((0.0f64, 0.0f64));
+        {
+            let last_pan_pos = last_pan_pos.clone();
+            pan_drag.connect_drag_begin(move |_, _, _| {
+                *last_pan_pos.borrow_mut() = (0.0, 0.0);
+            });
+        }
+        {
+            let camera_pan = camera.clone();
+            let gl_area_pan = gl_area.clone();
+            let update_pan_3d = update_3d_scrollbars.clone();
+            pan_drag.connect_drag_update(move |_, dx, dy| {
+                let mut last = last_pan_pos.borrow_mut();
+                let (delta_x, delta_y) = (dx - last.0, dy - last.1);
+                *last = (dx, dy);
+                drop(last);
+                camera_pan.borrow_mut().pan(delta_x as f32, delta_y as f32);
+                update_pan_3d();
+                gl_area_pan.queue_render();
+            });
+        }
+        gl_area.add_controller(pan_drag);
 
         // Click focus
         let click_focus = GestureClick::new();
@@ -3211,6 +3297,8 @@ impl GcodeVisualizer {
             preview_pos,
             fit_btn_3d,
             view_2d,
+            view_2d_btn,
+            view_3d_btn,
             gcode_debounce: shared(GcodeDebounce::default()),
             run_preview_points,
             run_preview_index,
@@ -3434,6 +3522,22 @@ impl GcodeVisualizer {
         });
 
         self.drawing_area.queue_draw();
+    }
+
+    /// Selects the 2D or 3D view to match the Designer's mode (Laser 2D / CNC 3D).
+    ///
+    /// Switching the radio button snaps the camera to the matching view; it is a
+    /// no-op when the Visualizer is already in that mode. Does nothing when no
+    /// Designer state is attached.
+    pub fn sync_view_mode_from_designer(&self) {
+        if self.designer_state.is_none() {
+            return;
+        }
+        if self.is_machine_2d() {
+            self.view_2d_btn.set_active(true);
+        } else {
+            self.view_3d_btn.set_active(true);
+        }
     }
 
     /// Detects whether the machine is in 2D mode (Laser).

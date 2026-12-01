@@ -68,3 +68,19 @@ All keyboard shortcuts can be customized in [Settings](70-settings.md).
 | **+** / **-** | Zoom in / out |
 | **0** | Fit to view |
 | **Arrow keys** | Pan view |
+
+## Mouse (Designer and Visualizer)
+
+The Designer and the Visualizer use the same mouse controls.
+
+| Action | Control |
+|--------|---------|
+| **Zoom** (towards the pointer) | Mouse wheel |
+| **Fast zoom** (Visualizer) | Alt + mouse wheel |
+| **Pan** | Middle button and drag |
+| **Scroll horizontally** | Shift + mouse wheel |
+| **Scroll vertically** | Ctrl + mouse wheel |
+| **Orbit** (Visualizer 3D) | Left button and drag |
+| **Pan** (Visualizer, alternative) | Shift + left button and drag |
+
+In the Visualizer 2D view, left-drag pans.

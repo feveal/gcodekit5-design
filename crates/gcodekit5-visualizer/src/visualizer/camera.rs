@@ -67,6 +67,34 @@ impl Camera {
         self.distance = self.distance.clamp(self.min_distance, self.max_distance);
     }
 
+    /// Zooms like [`Camera::zoom`] while keeping the point under the pointer fixed.
+    ///
+    /// `ndc_x`/`ndc_y` are the pointer position in normalised device coordinates
+    /// (-1..1, +y up). The point is taken on the plane through the target facing the
+    /// camera, which is exact for orthographic views and for the target plane in
+    /// perspective views.
+    pub fn zoom_at(&mut self, delta: f32, ndc_x: f32, ndc_y: f32) {
+        let old_distance = self.distance;
+        self.zoom(delta);
+        let ratio = self.distance / old_distance;
+
+        let (sin_yaw, cos_yaw) = self.yaw.sin_cos();
+        let (sin_pitch, cos_pitch) = self.pitch.sin_cos();
+        let forward = -Vec3::new(cos_pitch * cos_yaw, cos_pitch * sin_yaw, sin_pitch).normalize();
+        let world_up = if forward.cross(Vec3::Z).length_squared() < 0.001 {
+            Vec3::Y
+        } else {
+            Vec3::Z
+        };
+        let cam_right = forward.cross(world_up).normalize();
+        let cam_up = cam_right.cross(forward).normalize();
+
+        let half_height = old_distance * (self.fov.to_radians() / 2.0).tan();
+        let half_width = half_height * self.aspect_ratio;
+        let offset = cam_right * (ndc_x * half_width) + cam_up * (ndc_y * half_height);
+        self.target += offset * (1.0 - ratio);
+    }
+
     pub fn pan(&mut self, delta_x: f32, delta_y: f32) {
         // Calculate right and up vectors relative to camera view
         // Re-derive basis vectors from yaw/pitch

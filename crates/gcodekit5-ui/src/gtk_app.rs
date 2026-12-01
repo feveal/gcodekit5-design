@@ -632,7 +632,10 @@ fn on_activate(app: &Application) {
 
     let editor_clone_gen = editor.clone();
     let stack_clone_gen = stack.clone();
+    let visualizer_gen = visualizer.clone();
     designer.set_on_gcode_generated(move |gcode| {
+        // Select the view first so the new program is fitted in the matching mode.
+        visualizer_gen.sync_view_mode_from_designer();
         editor_clone_gen.set_text(&gcode);
         //            stack_clone_gen.set_visible_child_name("machine");
         stack_clone_gen.set_visible_child_name("visualizer");

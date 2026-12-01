@@ -74,11 +74,9 @@ These operations modify shape geometry without destroying the original:
 
 ## Layers
 
-The layers panel lets you organize shapes into layers:
-- Create, rename, and delete layers
-- Toggle layer visibility
-- Lock layers to prevent editing
-- Reorder layer stacking
+The Objects panel lists shapes in drawing order. Use the eye button to hide or
+show an individual object on the canvas. Visibility is saved with the design;
+hidden objects remain in generated toolpaths and G-code.
 
 ## Importing Files
 
