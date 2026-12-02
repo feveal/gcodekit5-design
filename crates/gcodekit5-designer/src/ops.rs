@@ -573,7 +573,90 @@ fn interpolate_polyline_arcs(pline: &Polyline, _tolerance: f64) -> Vec<[f64; 2]>
     corners
 }
 
+fn offset_open_points(points: &[Point], distance: f64) -> Vec<Point> {
+    if points.len() < 2 || distance.abs() <= 1e-9 {
+        return points.to_vec();
+    }
+
+    let mut normals = Vec::with_capacity(points.len() - 1);
+    for i in 0..points.len() - 1 {
+        let dx = points[i + 1].x - points[i].x;
+        let dy = points[i + 1].y - points[i].y;
+        let len = dx.hypot(dy);
+        if len > 1e-9 {
+            normals.push((-dy / len, dx / len));
+        } else {
+            normals.push((0.0, 0.0));
+        }
+    }
+
+    let mut out = Vec::with_capacity(points.len());
+
+    // Primer punto
+    out.push(Point::new(
+        points[0].x + normals[0].0 * distance,
+        points[0].y + normals[0].1 * distance,
+    ));
+
+    // Vértices intermedios (intersección de bisectrices)
+    for i in 1..points.len() - 1 {
+        let (nx1, ny1) = normals[i - 1];
+        let (nx2, ny2) = normals[i];
+        let bx = nx1 + nx2;
+        let by = ny1 + ny2;
+        let b_len = bx.hypot(by);
+
+        if b_len > 1e-9 {
+            let bx = bx / b_len;
+            let by = by / b_len;
+            let dot = (bx * nx1 + by * ny1).max(0.25);
+            let scale = distance / dot;
+            out.push(Point::new(
+                points[i].x + bx * scale,
+                points[i].y + by * scale,
+            ));
+        } else {
+            out.push(Point::new(
+                points[i].x + nx1 * distance,
+                points[i].y + ny1 * distance,
+            ));
+        }
+    }
+
+    // Último punto
+    let last_n = normals.last().unwrap();
+    let last_p = points.last().unwrap();
+    out.push(Point::new(
+        last_p.x + last_n.0 * distance,
+        last_p.y + last_n.1 * distance,
+    ));
+
+    out
+}
+
+fn try_open_path_offset(path: &DesignPath, distance: f64) -> Option<DesignPath> {
+    let original = path.original_path.as_ref()?;
+    let points = extract_open_polyline_points(original)?;
+    let offset_pts = offset_open_points(&points, distance);
+
+    let mut res = DesignPath::from_points(&offset_pts, false);
+    res.rotation = path.rotation;
+    res.lock_aspect_ratio = path.lock_aspect_ratio;
+    res.laser_params = path.laser_params.clone();
+    Some(res)
+}
+
 pub fn perform_offset(shape: &Shape, distance: f64) -> Shape {
+    if let Shape::Path(path) = shape
+        && !path.closed
+    {
+        if let Some(result) = try_open_path_offset(path, distance) {
+            return Shape::Path(result);
+        }
+        // Evitar que una polilínea abierta caiga nunca en el offset cerrado de CSG
+        return shape.clone();
+    }
+
     let (sketch, rotation) = if let Some(path) = shape.as_any().downcast_ref::<DesignPath>() {
         if path.rotation.abs() > 1e-6 {
             use nalgebra::{Matrix4, Vector3};
