@@ -13,7 +13,6 @@
     <file compressed="true" alias="poligon.svg">icons/poligon.svg</file>
     <file compressed="true" alias="gear.svg">icons/gear.svg</file>
     <file compressed="true" alias="sprocket.svg">icons/sprocket.svg</file>
-    <file compressed="true" alias="sprocket1.svg">icons/sprocket1.svg</file>
     <file compressed="true" alias="timingpulley.svg">icons/timingpulley.svg</file>
     <file compressed="true" alias="Lsupport.svg">icons/Lsupport.svg</file>
     <file compressed="true" alias="Usupport.svg">icons/Usupport.svg</file>
@@ -27,7 +26,7 @@
   </gresource>
   <gresource prefix="/com/gcodekit5/images">
     <file compressed="true" alias="gcodekit5.png">images/gcodekit5.png</file>
-    <file compressed="true" alias="gcodekit5_1.png">images/gcodekit5_1.png</file>
+    <file compressed="true" alias="gcodekit5-design.png">images/gcodekit5-design.png</file>
     <file compressed="true" alias="eStop2.png">images/eStop2.png</file>
   </gresource>
   <gresource prefix="/com/gcodekit5/help">
@@ -73,7 +72,7 @@
     <file compressed="true" alias="es/gerber.md">markdown/es/gerber.md</file>
     <file compressed="true" alias="es/drill_press.md">markdown/es/dirll_press.md</file>
      <!-- *********** Help images ************ -->
-    <file compressed="true" alias="help_images/gcodekit5_1.png">help_images/gcodekit5_1.png</file>
+    <file compressed="true" alias="images/gcodekit5-design.png">images/gcodekit5-design.png</file>
     <file compressed="true" alias="help_images/designer.png">help_images/designer.png</file>
     <file compressed="true" alias="help_images/gcode_frame.png">help_images/gcode_frame.png</file>
     <file compressed="true" alias="help_images/global_properties.png">help_images/global_properties.png</file>

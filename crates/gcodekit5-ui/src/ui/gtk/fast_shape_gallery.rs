@@ -148,7 +148,7 @@ impl FastShapeGallery {
             gesture.connect_pressed(move |_, _, _, _| {
                 let is_mechanical = matches!(
                     template_clone.icon_name.as_str(),
-                    "gear.svg" | "sprocket1.svg" | "timingpulley.svg"
+                    "gear.svg" | "sprocket.svg" | "timingpulley.svg"
                 );
 
                 if is_mechanical
@@ -241,7 +241,7 @@ impl FastShapeGallery {
             FastShapeTemplate::new(
                 t!("Sprocket"),
                 t!("Chain sprocket for #40 chain"),
-                "sprocket1.svg".to_string(),
+                "sprocket.svg".to_string(),
                 Rc::new(|center| {
                     Shape::Sprocket(DesignSprocket::new(
                         center, 12.7, // pitch (ANSI 40)
