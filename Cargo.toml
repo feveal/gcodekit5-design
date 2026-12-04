@@ -43,7 +43,7 @@ readme = "README.md"
 # The binary keeps the product name that the release workflow, the
 # Windows installer, the flatpak and the desktop file expect.
 [[bin]]
-name = "gcodekit5"
+name = "gcodekit5-design"
 path = "src/main.rs"
 
 [profile.release]
