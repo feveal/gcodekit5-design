@@ -3,10 +3,56 @@
 use super::DesignerState;
 use crate::canvas::DrawingObject;
 use crate::commands::*;
-use crate::model::{DesignPath as PathShape, DesignText as TextShape, DesignerShape, Shape};
+use crate::model::{
+    DesignPath as PathShape, DesignText as TextShape, DesignerShape, PathJoinError, Shape,
+};
 use crate::ops::{BooleanOp, perform_boolean};
 use crate::shapes::OperationType;
 use crate::{Circle, DrawingMode, Ellipse, Line, Point, Rectangle};
+
+/// Reasons two paths cannot be joined.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinPathError {
+    /// Two selected paths are required.
+    InvalidSelection,
+    /// The paths have different machining settings or group membership.
+    IncompatibleSettings,
+    /// The paths do not have a common open endpoint.
+    NoCommonEndpoint,
+    /// An endpoint has more than one possible match.
+    AmbiguousEndpoint,
+}
+
+fn same_laser_params(a: &crate::model::LaserParams, b: &crate::model::LaserParams) -> bool {
+    a.feed_rate == b.feed_rate
+        && a.power_percent == b.power_percent
+        && a.passes == b.passes
+        && a.use_global == b.use_global
+}
+
+fn compatible_for_join(a: &DrawingObject, b: &DrawingObject) -> bool {
+    let (Shape::Path(a_path), Shape::Path(b_path)) = (&a.shape, &b.shape) else {
+        return false;
+    };
+    a.group_id == b.group_id
+        && a.visible == b.visible
+        && a.operation_type == b.operation_type
+        && a.use_custom_values == b.use_custom_values
+        && a.pocket_depth == b.pocket_depth
+        && a.start_depth == b.start_depth
+        && a.step_down == b.step_down
+        && a.step_in == b.step_in
+        && a.ramp_angle == b.ramp_angle
+        && a.pocket_strategy == b.pocket_strategy
+        && a.raster_fill_ratio == b.raster_fill_ratio
+        && a.offset == b.offset
+        && a.fillet == b.fillet
+        && a.chamfer == b.chamfer
+        && a.use_global_laser == b.use_global_laser
+        && a.tool_offset_mode == b.tool_offset_mode
+        && same_laser_params(&a.laser_params, &b.laser_params)
+        && same_laser_params(&a_path.laser_params, &b_path.laser_params)
+}
 
 impl DesignerState {
     fn apply_mode_defaults_to_new_object(&self, obj: &mut DrawingObject) {
@@ -131,6 +177,116 @@ impl DesignerState {
             name: "Delete Shapes".to_string(),
         });
         self.push_command(cmd);
+    }
+
+    /// Splits the selected path at its nearest vertex to `point`.
+    ///
+    /// # Arguments
+    /// * `id` - ID of the path to split.
+    /// * `point` - Design-space location of the requested vertex.
+    /// * `tolerance` - Maximum distance from `point` to a path vertex.
+    ///
+    /// # Returns
+    /// `true` when the path was divided and recorded as one undoable operation.
+    pub fn split_path_at_vertex(&mut self, id: u64, point: Point, tolerance: f64) -> bool {
+        let Some(original) = self
+            .canvas
+            .get_shape(id)
+            .filter(|obj| obj.selected)
+            .cloned()
+        else {
+            return false;
+        };
+        let Shape::Path(path) = &original.shape else {
+            return false;
+        };
+        let Some((first_path, second_path)) = path.split_at_nearest_vertex(&point, tolerance)
+        else {
+            return false;
+        };
+
+        let first_id = self.canvas.generate_id();
+        let second_id = self.canvas.generate_id();
+        let mut first_object = original.clone();
+        first_object.id = first_id;
+        first_object.shape = Shape::Path(first_path);
+        first_object.selected = true;
+        let mut second_object = original;
+        second_object.id = second_id;
+        second_object.shape = Shape::Path(second_path);
+        second_object.selected = true;
+
+        self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+            commands: vec![
+                DesignerCommand::RemoveShape(RemoveShape { id, object: None }),
+                DesignerCommand::AddShape(AddShape {
+                    id: first_id,
+                    object: Some(first_object),
+                }),
+                DesignerCommand::AddShape(AddShape {
+                    id: second_id,
+                    object: Some(second_object),
+                }),
+            ],
+            name: "Divide Path".to_string(),
+        }));
+        self.canvas.select_shape(first_id, false);
+        self.canvas.select_shape(second_id, true);
+        true
+    }
+
+    /// Joins two selected paths at all common open endpoints as one undoable edit.
+    ///
+    /// # Arguments
+    /// * `ids` - IDs of the two selected paths.
+    ///
+    /// # Returns
+    /// An error if selection, settings, or geometry prevent joining.
+    pub fn join_paths(&mut self, ids: (u64, u64)) -> Result<(), JoinPathError> {
+        let a = self.canvas.get_shape(ids.0).filter(|obj| obj.selected);
+        let b = self.canvas.get_shape(ids.1).filter(|obj| obj.selected);
+        let (Some(a), Some(b)) = (a, b) else {
+            return Err(JoinPathError::InvalidSelection);
+        };
+        if ids.0 == ids.1 || self.canvas.shapes().filter(|obj| obj.selected).count() != 2 {
+            return Err(JoinPathError::InvalidSelection);
+        }
+        let (Shape::Path(first), Shape::Path(second)) = (&a.shape, &b.shape) else {
+            return Err(JoinPathError::InvalidSelection);
+        };
+        if !compatible_for_join(a, b) {
+            return Err(JoinPathError::IncompatibleSettings);
+        }
+        let joined = first
+            .join_common_endpoints(second)
+            .map_err(|error| match error {
+                PathJoinError::NoCommonEndpoint => JoinPathError::NoCommonEndpoint,
+                PathJoinError::AmbiguousEndpoint => JoinPathError::AmbiguousEndpoint,
+            })?;
+        let mut object = a.clone();
+        let id = self.canvas.generate_id();
+        object.id = id;
+        object.shape = Shape::Path(joined);
+        object.selected = true;
+        self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+            commands: vec![
+                DesignerCommand::RemoveShape(RemoveShape {
+                    id: ids.0,
+                    object: None,
+                }),
+                DesignerCommand::RemoveShape(RemoveShape {
+                    id: ids.1,
+                    object: None,
+                }),
+                DesignerCommand::AddShape(AddShape {
+                    id,
+                    object: Some(object),
+                }),
+            ],
+            name: "Join Paths".to_string(),
+        }));
+        self.canvas.select_shape(id, false);
+        Ok(())
     }
 
     /// Copies selected shapes to clipboard.

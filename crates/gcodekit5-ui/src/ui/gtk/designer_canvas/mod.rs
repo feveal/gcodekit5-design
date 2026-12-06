@@ -123,6 +123,9 @@ pub struct DesignerCanvas {
     // Preview shapes (e.g. for offset/fillet)
     pub preview_shapes: SharedVec<Shape>,
     pub(crate) pending_fast_shape: SharedOption<Shape>,
+    pub(crate) pending_path_split: SharedOption<u64>,
+    pub(crate) path_split_in_progress: Rc<std::cell::Cell<bool>>,
+    pub(crate) path_split_generation: Rc<std::cell::Cell<u64>>,
     // Toolpath preview
     pub(crate) preview_toolpaths: SharedVec<Toolpath>,
     pub preview_generating: Rc<std::cell::Cell<bool>>,
@@ -172,6 +175,9 @@ impl DesignerCanvas {
         let polyline_points = shared(Vec::new());
         let preview_shapes = shared(Vec::new());
         let pending_fast_shape = shared_none();
+        let pending_path_split = shared_none();
+        let path_split_in_progress = Rc::new(std::cell::Cell::new(false));
+        let path_split_generation = Rc::new(std::cell::Cell::new(0));
         let preview_toolpaths = shared(Vec::new());
 
         let state_clone = state.clone();
@@ -261,6 +267,9 @@ impl DesignerCanvas {
             preview_shapes: preview_shapes.clone(),
             preview_tool_offset_shapes: preview_tool_offset_shapes.clone(),
             pending_fast_shape: pending_fast_shape.clone(),
+            pending_path_split: pending_path_split.clone(),
+            path_split_in_progress: path_split_in_progress.clone(),
+            path_split_generation: path_split_generation.clone(),
             preview_toolpaths: preview_toolpaths.clone(),
             preview_generating: Rc::new(std::cell::Cell::new(false)),
             preview_pending: Rc::new(std::cell::Cell::new(false)),
@@ -318,6 +327,21 @@ impl DesignerCanvas {
                 .map(|t| t.current_tool())
                 .unwrap_or(DesignerTool::Select);
 
+            if canvas_motion.path_split_in_progress.get() {
+                widget_motion.set_cursor_from_name(Some("wait"));
+                return;
+            }
+
+            if canvas_motion.pending_path_split.borrow().is_some() {
+                if tool != DesignerTool::Select {
+                    canvas_motion.cancel_path_division();
+                } else {
+                    widget_motion.set_cursor_from_name(Some("crosshair"));
+                    widget_motion.queue_draw();
+                    return;
+                }
+            }
+
             if canvas_motion.pending_fast_shape.borrow().is_some() {
                 widget_motion.set_cursor_from_name(Some("crosshair"));
                 widget_motion.queue_draw();
@@ -360,6 +384,7 @@ impl DesignerCanvas {
         }
         widget.add_controller(anchor_motion);
         scroll_ctrl.connect_scroll(move |ctrl, dx, dy| {
+            canvas_scroll.cancel_path_division();
             let modifiers = ctrl.current_event_state();
             let is_ctrl = modifiers.contains(ModifierType::CONTROL_MASK);
             let is_shift = modifiers.contains(ModifierType::SHIFT_MASK);
@@ -476,6 +501,7 @@ impl DesignerCanvas {
         let canvas_pan = canvas.clone();
         let last_offset_begin = last_offset.clone();
         pan_drag_gesture.connect_drag_begin(move |_gesture, _x, _y| {
+            canvas_pan.cancel_path_division();
             canvas_pan.widget.set_cursor_from_name(Some("grabbing"));
             *last_offset_begin.borrow_mut() = (0.0, 0.0);
         });
@@ -559,6 +585,14 @@ impl DesignerCanvas {
             let Some(canvas) = canvas_key.upgrade() else {
                 return glib::Propagation::Proceed;
             };
+
+            if canvas.pending_path_split.borrow().is_some() || canvas.path_split_in_progress.get() {
+                if keyval == gtk4::gdk::Key::Escape {
+                    canvas.cancel_path_division();
+                    return glib::Propagation::Stop;
+                }
+                canvas.cancel_path_division();
+            }
 
             match keyval {
                 gtk4::gdk::Key::Delete | gtk4::gdk::Key::BackSpace => {
@@ -648,6 +682,7 @@ impl DesignerCanvas {
     ///
     /// Must be called without holding a borrow of the designer state.
     pub fn notify_model_changed(&self) {
+        self.cancel_path_division();
         self.refresh_panels();
         let show_toolpaths = self.state.borrow().show_toolpaths;
         if show_toolpaths {

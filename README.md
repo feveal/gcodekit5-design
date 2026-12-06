@@ -4,13 +4,20 @@ A modern, cross-platform G-Code sender for Laser and CNC machine controller writ
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE-MIT)
 [![License: APACHE](https://img.shields.io/badge/license-apache-blue.svg)](LICENSE-APACHE)
-[![Version](https://img.shields.io/badge/Version-1.1.0--beta.1-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.0.0-brightgreen.svg)](CHANGELOG.md)
 
 ## Overview
 
 GCodeKit5 is a Rust-based CNC machine controller providing a modern alternative to Universal G-Code Sender. It supports multiple controller firmware types including GRBL, grblHAL, TinyG, g2core, Smoothieware, and FluidNC through a unified, intuitive interface built with the GTK4 UI framework.
 
 <img src="crates/gcodekit5-ui/resources/help_images/designer.png" alt="Designer" width="800">
+
+## What's new in 1.0.0
+- **Path editing:** Divide a path at an existing vertex or join selected paths at matching endpoints within 0.1 mm. Both operations support undo and redo.
+- **Parametric shapes:** Create gears, sprockets and timing pulleys from standard specifications using Fast Shapes.
+- **Object visibility:** Hide or show objects in the Designer without removing them from G-code generation.
+- **Navigation:** Designer and Visualizer share pointer-centred wheel zoom and middle-button panning; the Visualizer also offers 2D and 3D views.
+- **CNC tool offsets:** Select center, internal or external tool positioning and preview the offset in the Designer.
 
 ## New version tested on Linux (Kubuntu 26.04) with improvements to the Designer module
 - Now you can: correctly import DXF and SVG files
@@ -603,30 +610,18 @@ You may choose either license for your use of this software.
 
 ## Support
 
-- **Email**: feveal@hotmail.com
+- **Bug Reports**: [GitHub Issues](https://github.com/thawkins/gcodekit5/issues)
+- **Feature Requests**: [GitHub Discussions](https://github.com/thawkins/gcodekit5/discussions)
+- **Email**: tim.thawkins@gmail.com
 - **Documentation**: See docs/ folder and SPEC.md
 
 ## Project Status
 
   - **Current Version**: 1.0.0
   - **Status**: Active Development
+  - **Stability**: Stable
 
 ## Updates
-
-### Recent Updates (1.0.0 version) 2026-12-01
-
-- **Mouse controls:** Designer and Visualizer now share the same scheme: wheel zooms towards the pointer, middle-button drag pans, Shift+wheel scrolls horizontally and Ctrl+wheel scrolls vertically. In the Visualizer, Alt+wheel is a fast zoom, Shift+left drag stays as an alternative pan, and wheel up zooms in (it was inverted relative to the Designer).
-- **Visualizer zoom:** The step is proportional to the camera distance, so zooming is no longer slow when far away. The Ctrl x5 zoom multiplier was removed.
-- **Visualizer view mode:** Generating G-code in the Designer selects the 2D view for Laser 2D designs and the 3D view for CNC 3D designs.
-- **Help popovers and translations:** Designer and Visualizer help list the new mouse controls; `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot` updated. User docs (`30-visualizer.md`, `90-shortcuts.md`) and SPEC.md updated.
-- **Timing Pulley:** Is now an independent shape (`Shape::TimingPulley`, `DesignTimingPulley`), consistent with Gear and Sprocket. Previously it was a parametric `Path`.
-- **Standards:** New `standards.rs` / `standards.json` with the standard values for gears (modules, pressure angles), sprockets (chain standards) and timing pulleys (belt profiles), used to create these shapes.
-- **Gear / Sprocket / Timing Pulley:** New **Standard** check in the properties panel, shown to the right of the section title. Dragging a resize handle scales the shape (the parameters are kept), unticks the check and disables the shape's entries. Re-ticking it restores the standard dimensions as one undoable step. `standard` and `scale` are saved in design files; older files load as standard.
-- **Gear / Sprocket:** New **Hole Diameter** entry (default 10 mm, `0` = no hole).
-
-### Fixed
-- **Designer shortcuts:** Zoom +/-, F, R and D (and the other canvas shortcuts) no longer stop working after focus leaves the canvas, for example after opening the help popover. Text entries keep their keys.
-- **Designer zoom:** Zoom towards the pointer used the snapped canvas position as anchor; it now uses the real pointer position and respects the zoom limits.
 
 ### Recent Updates (1.2.0-beta.2a) Fixed an issue with moving multiple objects using grips and Fix Dead Keys on Wayland (2026-10-25)
   - When modifying the grips of a set of objects, they would lose their position. This issue has been fixed.

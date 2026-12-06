@@ -1511,6 +1511,30 @@ msgstr "Differenz"
 msgid "Inter"
 msgstr "Schnitt"
 
+msgid "Divide"
+msgstr "Teilen"
+
+msgid "Join"
+msgstr "Verbinden"
+
+msgid "Select exactly two paths to join"
+msgstr "Wählen Sie genau zwei Pfade zum Verbinden"
+
+msgid "Cannot join paths with different machining settings or groups"
+msgstr "Pfade mit unterschiedlichen Bearbeitungseinstellungen oder Gruppen können nicht verbunden werden"
+
+msgid "The paths have no common open endpoint"
+msgstr "Die Pfade haben keinen gemeinsamen offenen Endpunkt"
+
+msgid "Cannot join paths: a common endpoint has multiple matches"
+msgstr "Pfade können nicht verbunden werden: Ein gemeinsamer Endpunkt hat mehrere Treffer"
+
+msgid "Select a vertex on the selected path"
+msgstr "Wählen Sie einen Scheitelpunkt des ausgewählten Pfads"
+
+msgid "The selected path was not selected correctly. Please try again."
+msgstr "Der Pfad konnte an diesem Scheitelpunkt nicht geteilt werden. Bitte versuchen Sie es erneut."
+
 msgid "Mirror on X"
 msgstr "An X spiegeln"
 

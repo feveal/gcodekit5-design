@@ -120,7 +120,7 @@
         <Icon Id='ProductICO' SourceFile='wix/Product.ico'/>
         <Property Id='ARPPRODUCTICON' Value='ProductICO' />
 
-        <Property Id='ARPHELPLINK' Value='https://github.com/thawkins/gcodekit5'/>
+        <Property Id='ARPHELPLINK' Value='https://github.com/feveal/gcodekit5-design'/>
         
         <!-- Set the property that WixUI_InstallDir expects -->
         <Property Id='WIXUI_INSTALLDIR' Value='APPLICATIONFOLDER' />

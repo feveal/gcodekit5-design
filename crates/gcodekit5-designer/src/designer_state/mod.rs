@@ -20,6 +20,8 @@ mod shapes;
 mod transforms;
 mod viewport;
 
+pub use shapes::JoinPathError;
+
 use crate::commands::DesignerCommand;
 use crate::stock_removal::StockMaterial;
 use crate::{Canvas, ToolpathGenerator};

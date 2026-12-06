@@ -8,7 +8,7 @@ use gcodekit5_core::units::{
 };
 use gtk4::prelude::*;
 use gtk4::{Align, Box, Button, Image, Label, Orientation, ProgressBar};
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::t;
@@ -39,7 +39,7 @@ pub struct StatusBar {
     pub alert_label: Label, // <-- NUEVA: Para los avisos de la derecha
     /// Timer that clears `alert_label`; replaced by each new notice so an
     /// older notice's timer cannot clear a newer one.
-    alert_timer: Rc<Cell<Option<glib::SourceId>>>,
+    alert_timer: Rc<RefCell<Option<glib::SourceId>>>,
 }
 
 impl Default for StatusBar {
@@ -210,7 +210,7 @@ impl StatusBar {
             cancel_action,
             device_info_label,
             alert_label,
-            alert_timer: Rc::new(Cell::new(None)),
+            alert_timer: Rc::new(RefCell::new(None)),
         }
     }
 
@@ -242,6 +242,49 @@ impl StatusBar {
             self.feed_spindle_label.set_visible(false);
             self.feed_spindle_label.set_text("");
         }
+    }
+
+    /// Shows a persistent notice on the right until it is explicitly cleared.
+    ///
+    /// # Arguments
+    /// * `notice` - The notice text to display.
+    pub fn set_persistent_notice(&self, notice: &str) {
+        self.clear_notice();
+        self.alert_label.set_text(notice);
+    }
+
+    /// Shows a notice on the right and clears it after four seconds.
+    ///
+    /// # Arguments
+    /// * `notice` - The notice text to display.
+    pub fn set_timed_notice(&self, notice: &str) {
+        self.clear_notice();
+        self.alert_label.set_text(notice);
+
+        let alert_label = self.alert_label.clone();
+        let timer = self.alert_timer.clone();
+        let id = glib::timeout_add_local(std::time::Duration::from_millis(4000), move || {
+            alert_label.set_text("");
+            timer.borrow_mut().take();
+            glib::ControlFlow::Break
+        });
+        *self.alert_timer.borrow_mut() = Some(id);
+    }
+
+    /// Clears the notice only when it is persistent rather than timed.
+    pub fn clear_persistent_notice(&self) {
+        let has_timed_notice = self.alert_timer.borrow().is_some();
+        if !has_timed_notice {
+            self.clear_notice();
+        }
+    }
+
+    /// Clears the notice on the right and cancels its timeout.
+    pub fn clear_notice(&self) {
+        if let Some(previous) = self.alert_timer.borrow_mut().take() {
+            previous.remove();
+        }
+        self.alert_label.set_text("");
     }
 
     /// Shows the machine state, coloured by state class, on the left.
@@ -277,19 +320,7 @@ impl StatusBar {
         } else {
             // Es un aviso personalizado de la interfaz (Ej: "Importing image...")
             // En la etiqueta de alertas a la derecha
-            self.alert_label.set_text(state);
-            // Temporizador: Limpia automáticamente el aviso de la derecha tras 4 segundos (4000ms)
-            let alert_label_clone = self.alert_label.clone();
-            let timer = self.alert_timer.clone();
-            if let Some(previous) = self.alert_timer.take() {
-                previous.remove();
-            }
-            let id = glib::timeout_add_local(std::time::Duration::from_millis(4000), move || {
-                alert_label_clone.set_text("");
-                timer.set(None);
-                glib::ControlFlow::Break
-            });
-            self.alert_timer.set(Some(id));
+            self.set_timed_notice(state);
         }
     }
 

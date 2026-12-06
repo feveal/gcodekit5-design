@@ -1,26 +1,29 @@
 # GCodeKit5 - Specification Document
 
-**Version**: 1.2.0-beta.2
-**Last Updated**: 2026-11-11
-**Status**: Beta Release
+**Version**: 1.0.0
+**Last Updated**: 2026-12-06
+**Status**: Stable Release
 
-### Unreleased (2026-12-01) - Unified Designer/Visualizer Controls
+### 1.0.0 - Unified Designer/Visualizer Controls
 - ✅ **Mouse controls**
   - Designer and Visualizer share one scheme: wheel zooms towards the pointer, middle-button drag pans, Shift+wheel scrolls horizontally, Ctrl+wheel scrolls vertically. Visualizer: Alt+wheel is a fast zoom; Shift+left drag remains an alternative pan.
   - Visualizer zoom is proportional to the camera distance; wheel up zooms in, as in the Designer.
   - Designer zoom anchors on the real pointer position (no longer the snapped canvas position).
+  - Designer selection moves and resize handles use the GTK drag threshold to avoid changes from small pointer movements.
 - ✅ **Designer shortcuts**: keyboard shortcuts keep working after focus leaves the canvas (e.g. after opening the help popover); text entries keep their keys.
+- ✅ **Designer path division**: the context-menu `Divide` action splits a selected path at the nearest existing vertex within 8 screen pixels. Open paths produce two pieces sharing that vertex; closed contours use their starting vertex as the second cut point, and other SVG subpaths are preserved.
+- ✅ **Designer path joining**: select two paths and choose `Join` to connect all matching open-contour endpoints automatically. Endpoints must match within 0.1 mm; curves and other subpaths are preserved. Ambiguous endpoint matches, mismatched machining settings or groups prevent joining. The operation supports undo and redo.
 - ✅ **Visualizer view mode**: generating G-code selects the 2D view for a Laser 2D design and the 3D view for a CNC 3D design.
 - ✅ **Help popovers and translations** updated with the new controls (`es`, `de`, `fr`, `it`, `pt`, `.pot`).
 
-### Unreleased (2026-11-11) - Visualiser 2D/3D Toggle
+### 1.0.0 - Visualiser 2D/3D Toggle
 - ✅ **Visualizer**
   - 2D/3D toggle in the sidebar: 2D is the locked orthographic top view with left-drag pan and no nav cube; 3D is the isometric view with free orbit.
   - The sidebar Fit button fits the toolpath without changing the view orientation.
 - ✅ **Internationalization**
   - The UI language sets `LANGUAGE` only; `LANG` keeps the system locale.
 
-### Latest Release (v0.55.0-alpha.1) - 6-Axis Support, Touch Probe, Feeds & Speeds
+### Historical Release (v0.55.0-alpha.1) - 6-Axis Support, Touch Probe, Feeds & Speeds
 - ✅ **6-Axis Support** (per 6AXISPLAN.md)
   - Machine Control Panel: Dynamic axis visibility based on axis count
   - Rotary axis DRO containers with A/B/C zero buttons

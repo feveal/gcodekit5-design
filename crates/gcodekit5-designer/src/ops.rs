@@ -642,7 +642,7 @@ fn try_open_path_offset(path: &DesignPath, distance: f64) -> Option<DesignPath> 
     let mut res = DesignPath::from_points(&offset_pts, false);
     res.rotation = path.rotation;
     res.lock_aspect_ratio = path.lock_aspect_ratio;
-    res.laser_params = path.laser_params.clone();
+    res.laser_params = path.laser_params;
     Some(res)
 }
 

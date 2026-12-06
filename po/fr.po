@@ -1522,6 +1522,30 @@ msgstr "Différence"
 msgid "Inter"
 msgstr "Intersection"
 
+msgid "Divide"
+msgstr "Diviser"
+
+msgid "Join"
+msgstr "Joindre"
+
+msgid "Select exactly two paths to join"
+msgstr "Sélectionnez exactement deux tracés à joindre"
+
+msgid "Cannot join paths with different machining settings or groups"
+msgstr "Impossible de joindre des tracés avec des paramètres d'usinage ou des groupes différents"
+
+msgid "The paths have no common open endpoint"
+msgstr "Les tracés n'ont aucune extrémité ouverte commune"
+
+msgid "Cannot join paths: a common endpoint has multiple matches"
+msgstr "Impossible de joindre les tracés : une extrémité commune a plusieurs correspondances"
+
+msgid "Select a vertex on the selected path"
+msgstr "Sélectionnez un sommet sur le tracé sélectionné"
+
+msgid "The selected path was not selected correctly. Please try again."
+msgstr "Le tracé n’a pas été correctement sélectionné. Veuillez réessayer."
+
 msgid "Mirror on X"
 msgstr "Miroir sur X"
 

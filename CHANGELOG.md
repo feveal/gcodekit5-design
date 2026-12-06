@@ -1,3 +1,19 @@
+## [1.0.0] - 2026-12-06
+
+### Added
+- **Designer path division:** Split one selected path at an existing vertex. Closed contours use their starting vertex as the second cut; curves and other SVG subpaths are preserved.
+- **Designer path joining:** Join two selected paths automatically at matching open endpoints within 0.1 mm. Ambiguous matches and incompatible machining settings or groups are reported without changing the paths.
+- **Path editing feedback:** Division and joining support undo/redo, a wait cursor during processing, translated prompts, and timed error notices.
+
+### Changed
+- **Path conversions:** Converting to a path or rectangle is disabled when the selection already consists entirely of that shape type.
+- **Release status:** The application is now version 1.0.0, without a beta suffix.
+
+### Fixed
+- **Designer selection:** Small pointer movements no longer move or resize selected objects; dragging starts after the system's GTK drag threshold is crossed.
+
+The historical development entries marked Unreleased below describe changes included in 1.0.0.
+
 ## [Unreleased] (2026-12-01)
 
 ### Changed

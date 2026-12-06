@@ -44,6 +44,15 @@ pub struct DesignPath {
     pub laser_params: LaserParams,
 }
 
+/// Reasons two path geometries cannot be joined.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathJoinError {
+    /// The paths have no shared open endpoints.
+    NoCommonEndpoint,
+    /// An endpoint matches more than one endpoint of the other path.
+    AmbiguousEndpoint,
+}
+
 fn distance_to_line_segment(x1: f64, y1: f64, x2: f64, y2: f64, px: f64, py: f64) -> f64 {
     let dx = x2 - x1;
     let dy = y2 - y1;
@@ -65,7 +74,292 @@ fn distance_to_line_segment(x1: f64, y1: f64, x2: f64, y2: f64, px: f64, py: f64
     (dx * dx + dy * dy).sqrt()
 }
 
+#[derive(Clone)]
+enum PathSegment {
+    Line(lyon::math::Point),
+    Quadratic {
+        control: lyon::math::Point,
+        end: lyon::math::Point,
+    },
+    Cubic {
+        control1: lyon::math::Point,
+        control2: lyon::math::Point,
+        end: lyon::math::Point,
+    },
+}
+
+impl PathSegment {
+    fn end(&self) -> lyon::math::Point {
+        match self {
+            Self::Line(end) | Self::Quadratic { end, .. } | Self::Cubic { end, .. } => *end,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct PathContour {
+    start: lyon::math::Point,
+    segments: Vec<PathSegment>,
+    closed: bool,
+}
+
+impl PathContour {
+    fn vertex(&self, index: usize) -> Option<lyon::math::Point> {
+        if index == 0 {
+            Some(self.start)
+        } else {
+            self.segments.get(index - 1).map(PathSegment::end)
+        }
+    }
+
+    fn reverse(&mut self) {
+        let mut start = self.start;
+        let mut reversed = Vec::with_capacity(self.segments.len());
+        for segment in &self.segments {
+            reversed.push(match segment {
+                PathSegment::Line(_) => PathSegment::Line(start),
+                PathSegment::Quadratic { control, .. } => PathSegment::Quadratic {
+                    control: *control,
+                    end: start,
+                },
+                PathSegment::Cubic {
+                    control1, control2, ..
+                } => PathSegment::Cubic {
+                    control1: *control2,
+                    control2: *control1,
+                    end: start,
+                },
+            });
+            start = segment.end();
+        }
+        reversed.reverse();
+        self.start = start;
+        self.segments = reversed;
+    }
+}
+
+fn path_contours(path: &Path) -> Vec<PathContour> {
+    let mut contours = Vec::new();
+    let mut current: Option<PathContour> = None;
+
+    for event in path.iter() {
+        match event {
+            lyon::path::Event::Begin { at } => {
+                current = Some(PathContour {
+                    start: at,
+                    segments: Vec::new(),
+                    closed: false,
+                });
+            }
+            lyon::path::Event::Line { to, .. } => {
+                if let Some(contour) = &mut current {
+                    contour.segments.push(PathSegment::Line(to));
+                }
+            }
+            lyon::path::Event::Quadratic { ctrl, to, .. } => {
+                if let Some(contour) = &mut current {
+                    contour.segments.push(PathSegment::Quadratic {
+                        control: ctrl,
+                        end: to,
+                    });
+                }
+            }
+            lyon::path::Event::Cubic {
+                ctrl1, ctrl2, to, ..
+            } => {
+                if let Some(contour) = &mut current {
+                    contour.segments.push(PathSegment::Cubic {
+                        control1: ctrl1,
+                        control2: ctrl2,
+                        end: to,
+                    });
+                }
+            }
+            lyon::path::Event::End { close, .. } => {
+                if let Some(mut contour) = current.take() {
+                    contour.closed = close;
+                    contours.push(contour);
+                }
+            }
+        }
+    }
+
+    contours
+}
+
+fn build_path(contours: &[PathContour]) -> Option<Path> {
+    let mut builder = Path::builder();
+    let mut has_segments = false;
+
+    for contour in contours {
+        if contour.segments.is_empty() {
+            continue;
+        }
+
+        builder.begin(contour.start);
+        for segment in &contour.segments {
+            match segment {
+                PathSegment::Line(end) => {
+                    builder.line_to(*end);
+                }
+                PathSegment::Quadratic { control, end } => {
+                    builder.quadratic_bezier_to(*control, *end);
+                }
+                PathSegment::Cubic {
+                    control1,
+                    control2,
+                    end,
+                } => {
+                    builder.cubic_bezier_to(*control1, *control2, *end);
+                }
+            }
+        }
+        if contour.closed {
+            builder.close();
+        } else {
+            builder.end(false);
+        }
+        has_segments = true;
+    }
+
+    has_segments.then(|| builder.build())
+}
+
 impl DesignPath {
+    fn rendered_in_design_space(&self) -> Path {
+        let path = self.render();
+        if self.rotation.abs() <= 1e-9 {
+            return path;
+        }
+        let (min_x, min_y, max_x, max_y) = self.bounds();
+        let (center_x, center_y) = ((min_x + max_x) / 2.0, (min_y + max_y) / 2.0);
+        let (sin, cos) = self.rotation.to_radians().sin_cos();
+        path.transformed(&Transform::new(
+            cos as f32,
+            sin as f32,
+            -sin as f32,
+            cos as f32,
+            (center_x - cos * center_x + sin * center_y) as f32,
+            (center_y - sin * center_x - cos * center_y) as f32,
+        ))
+    }
+
+    /// Joins all matching open-contour endpoints between two paths.
+    ///
+    /// Other contours and Bézier segments are preserved. Endpoints must match
+    /// within 0.1 mm to be joined.
+    ///
+    /// # Arguments
+    /// * `other` - The second path.
+    ///
+    /// # Returns
+    /// The joined path, or an error if endpoints do not match unambiguously.
+    pub fn join_common_endpoints(&self, other: &Self) -> Result<Self, PathJoinError> {
+        let mut contours = path_contours(&self.rendered_in_design_space());
+        let first_count = contours.len();
+        contours.extend(path_contours(&other.rendered_in_design_space()));
+        let mut links = vec![None; contours.len() * 2];
+        let mut any_match = false;
+        for (i, a) in contours[..first_count].iter().enumerate() {
+            let Some(a_end) = a
+                .segments
+                .last()
+                .filter(|_| !a.closed)
+                .map(PathSegment::end)
+            else {
+                continue;
+            };
+            for (offset, b) in contours[first_count..].iter().enumerate() {
+                let Some(b_end) = b
+                    .segments
+                    .last()
+                    .filter(|_| !b.closed)
+                    .map(PathSegment::end)
+                else {
+                    continue;
+                };
+                let j = first_count + offset;
+                for (ai, pa) in [(i * 2, a.start), (i * 2 + 1, a_end)] {
+                    for (bi, pb) in [(j * 2, b.start), (j * 2 + 1, b_end)] {
+                        let dx = f64::from(pa.x) - f64::from(pb.x);
+                        let dy = f64::from(pa.y) - f64::from(pb.y);
+                        if dx.hypot(dy) <= 0.1 {
+                            if links[ai].is_some() || links[bi].is_some() {
+                                return Err(PathJoinError::AmbiguousEndpoint);
+                            }
+                            links[ai] = Some(bi);
+                            links[bi] = Some(ai);
+                            any_match = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !any_match {
+            return Err(PathJoinError::NoCommonEndpoint);
+        }
+
+        // Walk chains from free ends first, then walk any remaining closed cycles.
+        let mut remaining: Vec<_> = contours.into_iter().map(Some).collect();
+        let mut joined = Vec::new();
+        for cycles in [false, true] {
+            for index in 0..remaining.len() {
+                let Some(contour) = remaining[index].as_ref() else {
+                    continue;
+                };
+                let start = if links[index * 2].is_none() {
+                    index * 2
+                } else if links[index * 2 + 1].is_none() {
+                    index * 2 + 1
+                } else if cycles {
+                    index * 2
+                } else {
+                    continue;
+                };
+                if contour.closed || contour.segments.is_empty() {
+                    joined.push(
+                        remaining[index]
+                            .take()
+                            .ok_or(PathJoinError::NoCommonEndpoint)?,
+                    );
+                    continue;
+                }
+
+                let mut next = start;
+                let mut chain: Option<PathContour> = None;
+                while let Some(mut part) = remaining[next / 2].take() {
+                    if next % 2 == 1 {
+                        part.reverse();
+                    }
+                    if let Some(chain) = &mut chain {
+                        chain.segments.extend(part.segments);
+                    } else {
+                        chain = Some(part);
+                    }
+                    let exit = next ^ 1;
+                    match links[exit] {
+                        Some(endpoint) if endpoint == start => {
+                            if let Some(chain) = &mut chain {
+                                chain.closed = true;
+                            }
+                            break;
+                        }
+                        Some(endpoint) => next = endpoint,
+                        None => break,
+                    }
+                }
+                if let Some(chain) = chain {
+                    joined.push(chain);
+                }
+            }
+        }
+        let path = build_path(&joined).ok_or(PathJoinError::NoCommonEndpoint)?;
+        let mut result = Self::from_lyon_path(&path);
+        result.lock_aspect_ratio = self.lock_aspect_ratio;
+        result.laser_params = self.laser_params;
+        Ok(result)
+    }
+
     pub fn from_csg(sketch: Sketch<()>) -> Self {
         Self {
             sketch,
@@ -91,6 +385,114 @@ impl DesignPath {
             .then_scale(sx as f32, sy as f32)
             .then_translate(lyon::math::Vector::new(center.x as f32, center.y as f32));
         self.transform(&transform);
+    }
+
+    /// Splits this path at the nearest existing vertex within `tolerance`.
+    ///
+    /// Closed contours use their starting vertex as the second cut point, so the
+    /// result contains two open paths. Render-time rotation is baked into the
+    /// returned geometry to keep both pieces in their original positions.
+    ///
+    /// # Arguments
+    /// * `point` - The design-space location selected by the user.
+    /// * `tolerance` - Maximum distance from the selected location to a vertex.
+    ///
+    /// # Returns
+    /// Two paths sharing the selected vertex, or `None` when no valid split exists.
+    pub fn split_at_nearest_vertex(&self, point: &Point, tolerance: f64) -> Option<(Self, Self)> {
+        if !point.x.is_finite() || !point.y.is_finite() || !tolerance.is_finite() || tolerance < 0.0
+        {
+            return None;
+        }
+
+        let contours = path_contours(&self.rendered_in_design_space());
+        let mut nearest: Option<(f64, usize, usize)> = None;
+
+        for (contour_index, contour) in contours.iter().enumerate() {
+            for vertex_index in 1..=contour.segments.len() {
+                if !contour.closed && vertex_index == contour.segments.len() {
+                    continue;
+                }
+
+                let Some(vertex) = contour.vertex(vertex_index) else {
+                    continue;
+                };
+                let dx = vertex.x as f64 - point.x;
+                let dy = vertex.y as f64 - point.y;
+                let distance_squared = dx * dx + dy * dy;
+
+                if nearest.is_none_or(|(best, _, _)| distance_squared < best) {
+                    nearest = Some((distance_squared, contour_index, vertex_index));
+                }
+            }
+        }
+
+        let (distance_squared, contour_index, vertex_index) = nearest?;
+        if distance_squared > tolerance * tolerance {
+            return None;
+        }
+
+        let target = &contours[contour_index];
+        let split_vertex = target.vertex(vertex_index)?;
+        let mut first_contours = contours[..contour_index].to_vec();
+        let mut second_contours = contours[contour_index + 1..].to_vec();
+
+        if target.closed {
+            if distance_squared < 1e-12
+                && (split_vertex.x - target.start.x).abs() < 1e-6
+                && (split_vertex.y - target.start.y).abs() < 1e-6
+            {
+                return None;
+            }
+
+            first_contours.push(PathContour {
+                start: target.start,
+                segments: target.segments[..vertex_index].to_vec(),
+                closed: false,
+            });
+
+            let mut remaining_segments = target.segments[vertex_index..].to_vec();
+            let last_point = remaining_segments
+                .last()
+                .map(PathSegment::end)
+                .unwrap_or(split_vertex);
+            if (last_point.x - target.start.x).abs() >= 1e-6
+                || (last_point.y - target.start.y).abs() >= 1e-6
+            {
+                remaining_segments.push(PathSegment::Line(target.start));
+            }
+            second_contours.insert(
+                0,
+                PathContour {
+                    start: split_vertex,
+                    segments: remaining_segments,
+                    closed: false,
+                },
+            );
+        } else {
+            first_contours.push(PathContour {
+                start: target.start,
+                segments: target.segments[..vertex_index].to_vec(),
+                closed: false,
+            });
+            second_contours.insert(
+                0,
+                PathContour {
+                    start: split_vertex,
+                    segments: target.segments[vertex_index..].to_vec(),
+                    closed: false,
+                },
+            );
+        }
+
+        let mut first = Self::from_lyon_path(&build_path(&first_contours)?);
+        let mut second = Self::from_lyon_path(&build_path(&second_contours)?);
+        first.lock_aspect_ratio = self.lock_aspect_ratio;
+        second.lock_aspect_ratio = self.lock_aspect_ratio;
+        first.laser_params = self.laser_params;
+        second.laser_params = self.laser_params;
+
+        Some((first, second))
     }
 
     pub fn distance_to_point(&self, point: &Point) -> f64 {

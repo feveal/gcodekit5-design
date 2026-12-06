@@ -6,7 +6,7 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: GCodeKit5 1.2.0-beta.2\n"
+"Project-Id-Version: GCodeKit5 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-11 07:12+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
@@ -1464,6 +1464,30 @@ msgid "Diff"
 msgstr ""
 
 msgid "Inter"
+msgstr ""
+
+msgid "Divide"
+msgstr ""
+
+msgid "Join"
+msgstr ""
+
+msgid "Select exactly two paths to join"
+msgstr ""
+
+msgid "Cannot join paths with different machining settings or groups"
+msgstr ""
+
+msgid "The paths have no common open endpoint"
+msgstr ""
+
+msgid "Cannot join paths: a common endpoint has multiple matches"
+msgstr ""
+
+msgid "Select a vertex on the selected path"
+msgstr ""
+
+msgid "The selected path was not selected correctly. Please try again."
 msgstr ""
 
 msgid "Mirror on X"

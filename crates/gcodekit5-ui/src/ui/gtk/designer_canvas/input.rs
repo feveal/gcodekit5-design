@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ui::gtk::common::dialog_window::DialogWindow;
+use gcodekit5_designer::designer_state::JoinPathError;
 use gcodekit5_designer::font_manager;
 use gcodekit5_designer::model::{
     DesignCircle as Circle, DesignEllipse as Ellipse, DesignLine as Line, DesignPath as PathShape,
@@ -197,6 +198,8 @@ impl DesignerCanvas {
     /// Handles a right click: finishes a closed polyline in polyline mode, otherwise
     /// shows the context menu for the current selection.
     pub(super) fn handle_right_click(&self, x: f64, y: f64) {
+        self.cancel_path_division();
+
         let current_tool = self
             .toolbox
             .as_ref()
@@ -214,7 +217,27 @@ impl DesignerCanvas {
             .selected_count(&state_borrow.canvas.shape_store)
             > 0;
 
-        let selected_count = state_borrow.canvas.shapes().filter(|s| s.selected).count();
+        let selected_shapes: Vec<_> = state_borrow
+            .canvas
+            .shapes()
+            .filter(|s| s.selected)
+            .collect();
+        let selected_count = selected_shapes.len();
+        let can_divide =
+            matches!(selected_shapes.as_slice(), [obj] if matches!(&obj.shape, Shape::Path(_)));
+        let can_join = matches!(selected_shapes.as_slice(), [a, b]
+            if matches!(&a.shape, Shape::Path(_)) && matches!(&b.shape, Shape::Path(_)));
+        let show_path_actions = selected_shapes
+            .iter()
+            .any(|obj| matches!(&obj.shape, Shape::Path(_)));
+        let can_convert_to_path = selected_count > 0
+            && !selected_shapes
+                .iter()
+                .all(|obj| matches!(&obj.shape, Shape::Path(_)));
+        let can_convert_to_rectangle = selected_count > 0
+            && !selected_shapes
+                .iter()
+                .all(|obj| matches!(&obj.shape, Shape::Rectangle(_)));
         let can_paste = !state_borrow.clipboard.is_empty();
         let can_group = state_borrow.can_group();
         let can_ungroup = state_borrow.can_ungroup();
@@ -278,6 +301,8 @@ impl DesignerCanvas {
                     "boolean_union" => canvas.boolean_union(),
                     "boolean_difference" => canvas.boolean_difference(),
                     "boolean_intersection" => canvas.boolean_intersection(),
+                    "divide" => canvas.start_path_division(),
+                    "join" => canvas.start_path_join(),
                     "convert_to_path" => canvas.convert_to_path(),
                     "convert_to_rectangle" => canvas.convert_to_rectangle(),
                     "mirror_x" => canvas.mirror_x(),
@@ -436,8 +461,22 @@ impl DesignerCanvas {
         }
 
         vbox.append(&Separator::new(Orientation::Horizontal));
-        vbox.append(&create_item("Convert to Path", "convert_to_path"));
-        vbox.append(&create_item("Convert to Rectangle", "convert_to_rectangle"));
+        if show_path_actions {
+            let divide_item = create_item(&t!("Divide"), "divide");
+            divide_item.set_sensitive(can_divide);
+            vbox.append(&divide_item);
+            let join_item = create_item(&t!("Join"), "join");
+            join_item.set_sensitive(can_join);
+            vbox.append(&join_item);
+            vbox.append(&Separator::new(Orientation::Horizontal));
+        }
+        let convert_to_path_item = create_item("Convert to Path", "convert_to_path");
+        convert_to_path_item.set_sensitive(can_convert_to_path);
+        vbox.append(&convert_to_path_item);
+
+        let convert_to_rectangle_item = create_item("Convert to Rectangle", "convert_to_rectangle");
+        convert_to_rectangle_item.set_sensitive(can_convert_to_rectangle);
+        vbox.append(&convert_to_rectangle_item);
 
         menu.set_child(Some(&vbox));
         // The popover is parented to the canvas on every right-click; unparent it when
@@ -447,6 +486,91 @@ impl DesignerCanvas {
             gtk4::glib::idle_add_local_once(move || m.unparent());
         });
         menu.popup();
+    }
+
+    pub(super) fn start_path_division(&self) {
+        let path_id = {
+            let state = self.state.borrow();
+            let mut selected = state.canvas.shapes().filter(|obj| obj.selected);
+            match (selected.next(), selected.next()) {
+                (Some(obj), None) if matches!(&obj.shape, Shape::Path(_)) => obj.id,
+                _ => return,
+            }
+        };
+
+        if let Some(toolbox) = &self.toolbox {
+            toolbox.set_tool(DesignerTool::Select);
+        }
+        *self.pending_path_split.borrow_mut() = Some(path_id);
+        self.widget.set_cursor_from_name(Some("crosshair"));
+        if let Some(status_bar) = &self.status_bar {
+            status_bar.set_persistent_notice(&t!("Select a vertex on the selected path"));
+        }
+    }
+
+    pub(super) fn start_path_join(&self) {
+        let ids = {
+            let state = self.state.borrow();
+            let mut selected = state.canvas.shapes().filter(|obj| obj.selected);
+            match (selected.next(), selected.next(), selected.next()) {
+                (Some(a), Some(b), None)
+                    if matches!(&a.shape, Shape::Path(_)) && matches!(&b.shape, Shape::Path(_)) =>
+                {
+                    (a.id, b.id)
+                }
+                _ => return,
+            }
+        };
+        let generation = self.path_split_generation.get().wrapping_add(1);
+        self.path_split_generation.set(generation);
+        self.path_split_in_progress.set(true);
+        self.widget.set_cursor_from_name(Some("wait"));
+        let canvas = self.clone();
+        gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(50), move || {
+            if canvas.path_split_generation.get() != generation
+                || !canvas.path_split_in_progress.replace(false)
+            {
+                return;
+            }
+            let result = canvas.state.borrow_mut().join_paths(ids);
+            canvas.widget.set_cursor(None);
+            match result {
+                Ok(()) => canvas.notify_model_changed(),
+                Err(error) => {
+                    let message = match error {
+                        JoinPathError::InvalidSelection => t!("Select exactly two paths to join"),
+                        JoinPathError::IncompatibleSettings => {
+                            t!("Cannot join paths with different machining settings or groups")
+                        }
+                        JoinPathError::NoCommonEndpoint => {
+                            t!("The paths have no common open endpoint")
+                        }
+                        JoinPathError::AmbiguousEndpoint => {
+                            t!("Cannot join paths: a common endpoint has multiple matches")
+                        }
+                    };
+                    if let Some(status_bar) = &canvas.status_bar {
+                        status_bar.set_timed_notice(&message);
+                    }
+                }
+            }
+        });
+    }
+
+    pub(super) fn cancel_path_division(&self) -> bool {
+        let was_in_progress = self.path_split_in_progress.replace(false);
+        let had_pending_path = self.pending_path_split.borrow_mut().take().is_some();
+        if !was_in_progress && !had_pending_path {
+            return false;
+        }
+
+        self.path_split_generation
+            .set(self.path_split_generation.get().wrapping_add(1));
+        self.widget.set_cursor(None);
+        if let Some(status_bar) = &self.status_bar {
+            status_bar.clear_persistent_notice();
+        }
+        true
     }
 
     fn snap_canvas_point(&self, x: f64, y: f64) -> (f64, f64) {
@@ -626,6 +750,10 @@ impl DesignerCanvas {
     }
 
     pub(super) fn handle_click(&self, x: f64, y: f64, ctrl_pressed_arg: bool, n_press: i32) {
+        if self.path_split_in_progress.get() {
+            return;
+        }
+
         // Combine gesture modifier state with tracked keyboard state for reliability
         let ctrl_pressed = ctrl_pressed_arg || *self.ctrl_pressed.borrow();
         let shift_pressed = *self.shift_pressed.borrow();
@@ -665,6 +793,46 @@ impl DesignerCanvas {
         } else {
             (snapped_x, snapped_y)
         };
+
+        let pending_path_id = *self.pending_path_split.borrow();
+        if let Some(path_id) = pending_path_id {
+            *self.did_drag.borrow_mut() = true;
+            if let Some(status_bar) = &self.status_bar {
+                status_bar.clear_notice();
+            }
+
+            let tolerance = 8.0 / zoom.max(1e-6);
+            let generation = self.path_split_generation.get().wrapping_add(1);
+            self.path_split_generation.set(generation);
+            self.path_split_in_progress.set(true);
+            self.widget.set_cursor_from_name(Some("wait"));
+            let canvas = self.clone();
+            gtk4::glib::timeout_add_local_once(std::time::Duration::from_millis(50), move || {
+                if canvas.path_split_generation.get() != generation
+                    || !canvas.path_split_in_progress.replace(false)
+                {
+                    return;
+                }
+
+                let divided = canvas.state.borrow_mut().split_path_at_vertex(
+                    path_id,
+                    Point::new(raw_canvas_x, raw_canvas_y),
+                    tolerance,
+                );
+                if divided {
+                    canvas.cancel_path_division();
+                    canvas.notify_model_changed();
+                } else {
+                    if let Some(status_bar) = &canvas.status_bar {
+                        status_bar.set_timed_notice(&t!(
+                            "The selected path was not selected correctly. Please try again."
+                        ));
+                    }
+                    canvas.widget.set_cursor_from_name(Some("crosshair"));
+                }
+            });
+            return;
+        }
 
         // Fast Shape placement: consume pending shape on next click and place at cursor point.
         if let Some(mut pending_shape) = self.pending_fast_shape.borrow_mut().take() {
@@ -787,6 +955,9 @@ impl DesignerCanvas {
     }
 
     pub(super) fn handle_release(&self, x: f64, y: f64, ctrl_pressed_arg: bool) {
+        if self.path_split_in_progress.get() {
+            return;
+        }
         let ctrl_pressed = ctrl_pressed_arg || *self.ctrl_pressed.borrow();
         // 1. Extraemos el estado actual de la tecla Shift:
         let shift_pressed = *self.shift_pressed.borrow();
@@ -868,8 +1039,9 @@ impl DesignerCanvas {
     }
 
     pub(super) fn handle_drag_begin(&self, x: f64, y: f64) {
-        // Set drag flag
-        *self.did_drag.borrow_mut() = true;
+        if self.path_split_in_progress.get() {
+            return;
+        }
 
         // Clear properties panel focus when user drags on canvas
         if let Some(ref props) = *self.properties.borrow() {
@@ -881,6 +1053,10 @@ impl DesignerCanvas {
             .as_ref()
             .map(|t| t.current_tool())
             .unwrap_or(DesignerTool::Select);
+
+        if tool != DesignerTool::Select {
+            *self.did_drag.borrow_mut() = true;
+        }
 
         // Convert screen coords to canvas coords
         let _width = self.widget.width() as f64;
@@ -1023,6 +1199,18 @@ impl DesignerCanvas {
         let start_opt = *self.creation_start.borrow();
 
         if let Some(start) = start_opt {
+            if tool == DesignerTool::Select && !*self.did_drag.borrow() {
+                if !self.widget.drag_check_threshold(
+                    0,
+                    0,
+                    offset_x.round() as i32,
+                    offset_y.round() as i32,
+                ) {
+                    return;
+                }
+                *self.did_drag.borrow_mut() = true;
+            }
+
             let state = self.state.borrow();
             let zoom = state.canvas.zoom();
             drop(state);
@@ -1150,6 +1338,15 @@ impl DesignerCanvas {
             .map(|t| t.current_tool())
             .unwrap_or(DesignerTool::Select);
 
+        if tool == DesignerTool::Select && !*self.did_drag.borrow() {
+            *self.active_resize_handle.borrow_mut() = None;
+            *self.resize_original_bounds.borrow_mut() = None;
+            *self.resize_original_shapes.borrow_mut() = None;
+            *self.creation_start.borrow_mut() = None;
+            *self.creation_current.borrow_mut() = None;
+            return;
+        }
+
         // Get start point and release the borrow immediately
         let start_opt = *self.creation_start.borrow();
 
@@ -1223,32 +1420,25 @@ impl DesignerCanvas {
                     }
                     // If we were moving (not resizing, not marquee selecting), create undo command
                     else if state.canvas.selection_manager.selected_id().is_some() {
-                        let last_offset = *self.last_drag_offset.borrow();
-                        if last_offset.0.abs() > 0.1 || last_offset.1.abs() > 0.1 {
-                            // Use the movement actually applied during the drag; the raw
-                            // pointer offset differs when Shift constrained the axis, which
-                            // made undo leave the shape displaced.
-                            let (total_dx, total_dy) = *self.drag_applied_move.borrow();
+                        // Use the movement actually applied, including snap and Shift constraints.
+                        let (total_dx, total_dy) = *self.drag_applied_move.borrow();
+                        if total_dx != 0.0 || total_dy != 0.0 {
+                            let ids: Vec<u64> = state
+                                .canvas
+                                .shapes()
+                                .filter(|s| s.selected)
+                                .map(|s| s.id)
+                                .collect();
 
-                            if total_dx.abs() > 0.01 || total_dy.abs() > 0.01 {
-                                let ids: Vec<u64> = state
-                                    .canvas
-                                    .shapes()
-                                    .filter(|s| s.selected)
-                                    .map(|s| s.id)
-                                    .collect();
-
-                                if !ids.is_empty() {
-                                    let cmd =
-                                        gcodekit5_designer::commands::DesignerCommand::MoveShapes(
-                                            gcodekit5_designer::commands::MoveShapes {
-                                                ids,
-                                                dx: total_dx,
-                                                dy: total_dy,
-                                            },
-                                        );
-                                    state.record_command(cmd);
-                                }
+                            if !ids.is_empty() {
+                                let cmd = gcodekit5_designer::commands::DesignerCommand::MoveShapes(
+                                    gcodekit5_designer::commands::MoveShapes {
+                                        ids,
+                                        dx: total_dx,
+                                        dy: total_dy,
+                                    },
+                                );
+                                state.record_command(cmd);
                             }
                         }
                     }

@@ -35,6 +35,7 @@ pub use gear::DesignGear;
 pub use line::DesignLine;
 pub use path::DesignPath;
 pub use path::ParametricPathSource;
+pub use path::PathJoinError;
 pub use polygon::DesignPolygon;
 pub use rectangle::DesignRectangle;
 pub use sprocket::DesignSprocket;

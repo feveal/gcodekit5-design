@@ -1509,6 +1509,30 @@ msgstr "Diferença"
 msgid "Inter"
 msgstr "Interseção"
 
+msgid "Divide"
+msgstr "Dividir"
+
+msgid "Join"
+msgstr "Unir"
+
+msgid "Select exactly two paths to join"
+msgstr "Selecione exatamente dois caminhos para unir"
+
+msgid "Cannot join paths with different machining settings or groups"
+msgstr "Não é possível unir caminhos com definições de usinagem ou grupos diferentes"
+
+msgid "The paths have no common open endpoint"
+msgstr "Os caminhos não têm uma extremidade aberta comum"
+
+msgid "Cannot join paths: a common endpoint has multiple matches"
+msgstr "Não é possível unir os caminhos: uma extremidade comum tem várias correspondências"
+
+msgid "Select a vertex on the selected path"
+msgstr "Selecione um vértice no caminho selecionado"
+
+msgid "The selected path was not selected correctly. Please try again."
+msgstr "O caminho não foi dividido corretamente nesse vértice. Tente novamente."
+
 msgid "Mirror on X"
 msgstr "Espelhar em X"
 
