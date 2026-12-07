@@ -43,7 +43,7 @@ impl Default for ToolSettings {
     fn default() -> Self {
         Self {
             feed_rate: 2000.0,
-            spindle_speed: 200,
+            spindle_speed: 50,
             tool_diameter: 0.1,
             cut_depth: 0.0,
             start_depth: 0.0,

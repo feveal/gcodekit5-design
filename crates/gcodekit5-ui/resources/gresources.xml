@@ -23,6 +23,10 @@
     <file compressed="true" alias="boxes.svg">icons/boxes.svg</file>
     <file compressed="true" alias="move_to_top.svg">icons/move_to_top.svg</file>
     <file compressed="true" alias="move_to_bottom.svg">icons/move_to_bottom.svg</file>
+    <file compressed="true" alias="tool_set.svg">icons/tool_set.svg</file>
+    <file compressed="true" alias="stock_mat.svg">icons/stock_mat.svg</file>
+    <file compressed="true" alias="laser_machine.svg">icons/laser_machine.svg</file>
+    <file compressed="true" alias="cnc_machine.svg">icons/cnc_machine.svg</file>
   </gresource>
   <gresource prefix="/com/gcodekit5/images">
     <file compressed="true" alias="gcodekit5.png">images/gcodekit5.png</file>
@@ -50,7 +54,7 @@
     <file compressed="true" alias="en/spoilboard_grid.md">markdown/en/spoilboard_grid.md</file>
     <file compressed="true" alias="en/gerber.md">markdown/en/gerber.md</file>
     <file compressed="true" alias="en/drill_press.md">markdown/en/dirll_press.md</file>
-    <!-- Archivos en español -->
+<!-- Archivos en español -->
     <file compressed="true" alias="es/index.md">markdown/es/index.md</file>
     <file compressed="true" alias="es/designer.md">markdown/es/designer.md</file>
     <file compressed="true" alias="es/visualizer.md">markdown/es/visualizer.md</file>
@@ -71,7 +75,7 @@
     <file compressed="true" alias="es/spoilboard_grid.md">markdown/es/spoilboard_grid.md</file>
     <file compressed="true" alias="es/gerber.md">markdown/es/gerber.md</file>
     <file compressed="true" alias="es/drill_press.md">markdown/es/dirll_press.md</file>
-     <!-- *********** Help images ************ -->
+<!-- *********** Help images ************ -->
     <file compressed="true" alias="images/gcodekit5-design.png">images/gcodekit5-design.png</file>
     <file compressed="true" alias="help_images/designer.png">help_images/designer.png</file>
     <file compressed="true" alias="help_images/gcode_frame.png">help_images/gcode_frame.png</file>
@@ -87,5 +91,16 @@
     <file compressed="true" alias="help_images/cam1.png">help_images/cam1.png</file>
     <file compressed="true" alias="help_images/cam2.png">help_images/cam2.png</file>
     <file compressed="true" alias="help_images/cam3.png">help_images/cam3.png</file>
+    <file compressed="true" alias="help_images/divide.png">help_images/divide.png</file>
+    <file compressed="true" alias="help_images/divide_1.png">help_images/divide_1.png</file>
+    <file compressed="true" alias="help_images/join.png">help_images/join.png</file>
+    <file compressed="true" alias="help_images/join_1.png">help_images/join_1.png</file>
+    <file compressed="true" alias="help_images/join_2.png">help_images/join_2.png</file>
+    <file compressed="true" alias="help_images/shade.png">help_images/shade.png</file>
+    <file compressed="true" alias="help_images/shade_1.png">help_images/shade_1.png</file>
+    <file compressed="true" alias="help_images/shade_2.png">help_images/shade_2.png</file>
+    <file compressed="true" alias="help_images/shade_3.png">help_images/shade_3.png</file>
+    <file compressed="true" alias="help_images/library.png">help_images/library.png</file>
+    <file compressed="true" alias="help_images/stock_settings.png">help_images/stock_settings.png</file>
   </gresource>
 </gresources>

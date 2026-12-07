@@ -41,10 +41,17 @@ impl DesignerView {
         let unit_label = gcodekit5_core::units::get_unit_label(system);
 
         let grid_spacing_combo = new_text_dropdown();
-        grid_spacing_combo.set_hexpand(true);
+        grid_spacing_combo.set_halign(gtk4::Align::Start);
         grid_spacing_combo.set_tooltip_text(Some(&t!("Grid spacing")));
+        grid_spacing_combo
+            .update_property(&[gtk4::accessible::Property::Label(&t!("Grid spacing"))]);
 
-        for mm in [1.0_f64, 5.0, 10.0, 25.0, 50.0] {
+        let current_spacing = state.borrow().grid_spacing_mm;
+        let mut spacings = vec![1.0_f64, 5.0, 10.0, 25.0, 50.0];
+        if !spacings.contains(&current_spacing) {
+            spacings.push(current_spacing);
+        }
+        for mm in spacings {
             let label = format!(
                 "{} {}",
                 gcodekit5_core::units::format_length(mm as f32, system),
@@ -53,7 +60,7 @@ impl DesignerView {
             grid_spacing_combo.append(Some(&mm.to_string()), &label);
         }
 
-        grid_spacing_combo.set_active_id(Some("10"));
+        grid_spacing_combo.set_active_id(Some(&current_spacing.to_string()));
         {
             let state_grid_spacing = state.clone();
             let canvas_grid_spacing = canvas.clone();
@@ -67,10 +74,7 @@ impl DesignerView {
             });
         }
 
-        let grid_spacing_row = Box::new(Orientation::Horizontal, 6);
-        grid_spacing_row.append(&Label::new(Some(&t!("Grid spacing"))));
-        grid_spacing_row.append(&grid_spacing_combo);
-        view_controls_box.append(&grid_spacing_row);
+        view_controls_box.append(&grid_spacing_combo);
 
         // Add separator
         let separator = gtk4::Separator::new(Orientation::Horizontal);
@@ -91,7 +95,14 @@ impl DesignerView {
         view_controls_box.append(&snap_toggle);
 
         let snap_threshold = gtk4::SpinButton::with_range(0.0, 10.0, 0.1);
-        snap_threshold.set_tooltip_text(Some(&t!("Snap threshold")));
+        let threshold_label = match system {
+            gcodekit5_core::units::MeasurementSystem::Metric => t!("Snap threshold in mm"),
+            gcodekit5_core::units::MeasurementSystem::Imperial => t!("Snap threshold in inches"),
+        };
+        snap_threshold.set_tooltip_text(Some(&threshold_label));
+        snap_threshold.update_property(&[gtk4::accessible::Property::Label(&threshold_label)]);
+        snap_threshold.set_halign(gtk4::Align::Start);
+        snap_threshold.set_width_chars(4);
         let snap_display = match system {
             gcodekit5_core::units::MeasurementSystem::Metric => state.borrow().snap_threshold_mm,
             gcodekit5_core::units::MeasurementSystem::Imperial => {
@@ -111,10 +122,7 @@ impl DesignerView {
             });
         }
 
-        let snap_threshold_row = Box::new(Orientation::Horizontal, 6);
-        snap_threshold_row.append(&Label::new(Some(&t!("Snap threshold"))));
-        snap_threshold_row.append(&snap_threshold);
-        view_controls_box.append(&snap_threshold_row);
+        view_controls_box.append(&snap_threshold);
 
         // Preview generation progress + cancel
         let preview_spinner = gtk4::Spinner::new();
@@ -160,7 +168,8 @@ impl DesignerView {
         }
 
         gtk4::Expander::builder()
-            .label(t!("View Controls"))
+            .label(t!("Visualization"))
+            .halign(gtk4::Align::Start)
             .expanded(true)
             .child(&view_controls_box)
             .build()

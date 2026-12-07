@@ -1,101 +1,168 @@
 # Designer
 
-The designer has two distinct working modes: "2D Laser" and "3D CNC." You can access them in two ways: from the Designer's File menu by selecting "New 2D" or "New 3D," or by changing modes using the Machine Type selection in the left panel.
+The Designer has two distinct working modes: "2D Laser" and "3D CNC." You can access these in two ways: via the "File" menu in the Designer by selecting "New 2D" or "New 3D," or by choosing the "Machine Type" using the icons on the left-hand panel.
 
-In 2D Laser mode, the Z coordinate is disabled. This mode is primarily used for laser engraving and cutting. You can create and edit objects using the built-in tools and import vector designs such as DXF and SVG. You can also import JPG, PNG, and other image formats for engraving.
+In 2D Laser mode, the Z-coordinate does not exist and is therefore disabled. This mode is primarily used for laser engraving and cutting. Within it, you can create and edit objects using built-in tools, or import vector designs such as DXF and SVG files. You can also import images (JPG, PNG, TIFF, etc.) for engraving purposes. 
 
 <img src="../../help_images/designer.png" alt="Designer" width="700">
 
 ## Tools
 
-In the top-left corner, you will find the selection and drawing tools panel. These tools allow you to create rectangles, circles, lines, ellipses, triangles, polygons, polylines (closed or open), and text. Each of these shapes has its own specific properties, which can be adjusted in the Inspector panel on the right.
+The selection and drawing tool panel is located in the top-left corner. These tools allow you to create rectangles, circles, lines, ellipses, triangles, polygons, polylines (open or closed), and text. Each of these shapes has its own specific properties, which can be adjusted in the "Inspector" panel on the right.
 
-You can also create **"Fast Shapes,"** which include gears, pinions, and belt pulleys. These shapes have properties—such as size, tooth profile, number of teeth, and bore diameter—that conform to specific standards; these can be adjusted via the panel. If the bore diameter is set to "0," no hole is drawn.
-If these standard shapes are modified using their control handles, their dimensions will no longer correspond to the standard; consequently, the "Standard" checkbox is automatically unchecked, and the option to modify the shape via the panel is disabled. If the "Standard" checkbox is checked again, the shape reverts to its original standard values.
-
-  <img src="../../help_images/gear.png" alt="Designer" width="320">
-  <img src="../../help_images/sprocket.png" alt="Designer" width="320">
-  <img src="../../help_images/timing_pulley.png" alt="Designer" width="320">
-
-## Main Actions in 2D Laser Mode
-- Draw primitives (rectangles, circles, lines, ellipses, polylines, triangles, polygons, pinions, gears)
+## Key Tool Functions
+- Draw primitives (rectangles, circles, lines, ellipses, polylines, triangles, polygons)
 - Add text
-- Add images, even creating a composition of several images along with vector objects
-- Independently define the engraving parameters for each image using its properties
-- Define global parameters for vector objects that do not require independent parameters
-- Independently define the parameters of each vector object using its properties
-- Reorder the objects in the Objects panel, which will be used for G-code generation
+- Add images—including creating compositions that combine multiple images with vector objects
+- Define engraving parameters for each image individually via its properties
+- Define global parameters for vector objects that do not require individual settings
+- Define parameters for each vector object individually via its properties
+- Reorder objects in the "Objects" panel (this order is used when generating G-code)
 - Import DXF and SVG files
+- "Out of Bounds" warning If any point falls outside the work area, an "Out of Bounds" warning will appear in the G-code, prompting the user to decide how to proceed.
+- Export to G-code or SVG.
+- Generate a "frame" for material positioning on the machine.
+- Generate the final G-code. Upon generation, the interface automatically switches to the "Visualizer" tab, allowing you to verify the result before starting the job.
 
-- Out of Bounds warning. If any point goes outside the work area, an Out of Bounds warning will appear in the G-code so the user can determine what to do
-- Export to G-code or SVG
-- Generate the frame for material adjustment on the machine
-- Generate the final G-code. When generating the G-code, you jump to the Visualizer tab to check the result before launching the job.
+## Library
+
+There is a library of shapes, some of which are parametric—such as chain sprockets, gears, and timing belt pulleys. 
+
+<img src="../../help_images/library.png" alt="Designer" width="400">
+
+These shapes have properties based on industry standards, which can be adjusted in the panel—including size, tooth profile, number of teeth, and bore diameter. If the bore diameter is set to "0," no hole is drawn.
+If these standard shapes are modified using the on-screen handles, their dimensions will no longer conform to the standard; consequently, the "Standard" checkbox is automatically unchecked, and the option to modify the shape via the panel is disabled. If the "Standard" checkbox is re-enabled, the shape reverts to its original standard values.
+
+Other shapes, such as L-profiles, U-profiles, etc., are also available. 
+
+<img src="../../help_images/gear.png" alt="Designer" width="320">
+<img src="../../help_images/sprocket.png" alt="Designer" width="320">
+<img src="../../help_images/timing_pulley.png" alt="Designer" width="320">
 
 ---
 ## Global Properties
 
 <img src="../../help_images/global_properties.png" alt="Global Properties" width="600">
 
-Clicking the "Tool Settings" button opens the window for global job settings. This configuration will be used for all vector objects that have the "Use Global Values" checkbox selected in the "Laser Settings (Object)" object properties.
+Clicking the "Tool Configuration" icon opens the window for global job settings. Hovering the pointer over the configuration icons in the left-hand panel displays their descriptions. These settings will apply to all vector objects that have the "Use Global Values" checkbox selected within their "Laser Settings (Object)" properties.
 
 ---
 ## Individual Object Properties Panel
 
 <img src="../../help_images/individual_properties.png" width="300">
 
-In the right-hand panel, when an object is selected, its properties appear:
-    <li>Position</li>
-    <li>Size</li>
-    <li>Rotation</li>
-    <li>Corner (radius/rounding)</li>
-    <li>Geometric Operations (offset, chamfer)</li>
-    <li>CAM Properties</li>
-    <li>Individual Laser Settings (speed, power, and passes) of a given object</li>
+When an object is selected, its properties appear in the right-hand side panel:
+<li> Position</li>
+<li> Size</li>
+<li> Rotation</li>
+<li> Corner (radius/rounding)</li>
+<li> Geometric operations (offset, chamfer)</li>
+<li> CAM properties</li>
+<li> Individual laser settings (speed, power, and passes) for a specific object</li>
 
-### Notes about Corner and Chamfer
-- For polylines (open and closed), corner rounding is edited in the Corner panel using Radius.
-- For Path objects, Corner Radius and Chamfer are mutually exclusive to avoid duplicated geometry.
-- Chamfer is applied using real edge distance (for example, chamfer 10 means a 10 mm cut on each side of a 90-degree corner).
-
+### Notes on Corners and Chamfers
+- For polylines (open or closed), vertex rounding is adjusted in the "Corner" panel using the "Radius" setting. 
+- For "Path" objects, the "Radius" (corner) and "Chamfer" settings are mutually exclusive to prevent redundant geometry. 
+- The chamfer value represents the actual measurement along the edge (e.g., a chamfer value of 10 results in a 10 mm cutback on each side of a 90-degree corner).
 ---
 ## Objects Panel
 
 <img src="../../help_images/order_objects_1.png" width="300">
-The object panel displays the list of objects with:
-    <li> Order Number</li>
-    <li> Object Type (Rectangle, Circle, Path, etc.) and ID #</li>
-    <li> Object Name</li>
-    <li> The order number is editable and is used to organize the objects when generating G-code so that the objects are executed in that order.</li>
-    <li> The name is also editable, so that the objects can be conveniently identified.</li>
-    <img src="../../help_images/order_objects_2" width="300">
+
+The objects panel displays a list of objects, including:
+<li> Order number</li>
+<li> Object type (Rectangle, Circle, Path, etc.) and ID number</li>
+<li> Object name</li>
+<li> The order number is editable and is used to organize the objects so that, when the G-code is generated, the objects are processed in that order.</li>
+<li> The name is also editable, allowing for easy identification of the objects.</li>
+
+<img src="../../help_images/order_objects_2" width="300">
+
 <li> </li>
 
 ---
-## Gcode and Frame Generator
+## G-code Generator and Frame
 
-<img src="../../help_images/gcode_frame.png" alt="Gcode and Frame Generator G-Code and Frame" width="200">
+<img src="../../help_images/gcode_frame.png" alt="G-code Generator and Frame" width="200">
 
-- In the Designer's left panel are the "Generate G-Code" and "Frame" buttons. After completing the design, it's advisable to generate the job's perimeter so you can send it to the machine and center the material properly. Once this process is complete, return to the Designer to generate the G-Code using the button. Once generated, you'll automatically jump to the Visualizer tab to see how the job will be executed. Once satisfied, go to Machine Control to start the job.
+- On the left-hand panel of the Designer, you will find the "Generate G-Code" and "Frame" buttons. Once your design is complete, it is advisable to generate the work perimeter; this can be sent to the machine to help center your material. After this step, return to the Designer to generate the final G-code using the designated button. Once generated, the software will automatically switch to the "Visualizer" tab, where you can review how the job will be executed. If everything looks correct, proceed to the "Machine Control" section to launch the job.
+
 ---
+## Key Actions in 3D CNC Mode
+- In this mode, the Z-coordinate is enabled. **This coordinate represents the depth to which the tool will descend from the top surface of the material.**
+- Use the "Raw Material Settings" and "Tool Settings" buttons to define global parameters for any vector objects that do not require individual settings. The first option opens a dialog box for entering material dimensions and the "safety height" (the height at which the tool moves when not actively cutting). The second option opens a dialog box for specifying feed rate, tool spindle speed, diameter, and depth per pass.
+- You can also define specific working parameters for each object individually via the "CAM Properties" panel. When using object-specific values, the tool will descend by the "StepDown" amount specified in the "CAM Properties" for each pass. Within these properties, you can choose between two operating modes; "Profile" is used for linear paths, while "Pocket" is used for closed shapes. Selecting "Pocket" enables the "Stepover" (lateral pass) setting, which defines the horizontal distance between each pass. You can also specify a slope angle for the tool. The "Pocket" mode only works with the "Rectangle" shape.
+- When tracing shapes or chain sprockets, after defining the object's dimensions, apply an outward offset equal to the tool's radius to ensure the final dimensions are as desired.
+- The "Stock Settings" (raw material configuration) icon is available, where you can also set a "safety height" (clearance height). This height is added to the material thickness; it determines the height at which the tool starts, as well as the height it maintains during rapid movements between shapes. 
+
+<img src="../../help_images/stock_settings.png" alt="Stock Settings" width="400">
+
+- All other aspects are the same as in 2D Mode.
+- **IMPORTANT:** Objects that lack a Z-coordinate, or have a Z-coordinate of 0, are traced at the top surface of the material, as the Z-coordinate in 3D mode is always measured downwards.
+
+- In the object's specific properties, there are three checkboxes to define the tool's path relative to the object: centered, inside, or outside. Selecting "Inside" or "Outside" creates an offset from the object at a distance equal to the tool's radius (as defined in the tool settings). This line appears as a series of dots and is the one that will be used to generate the G-code. 
+
+<img src="../../help_images/cam1" width="600">
+
+<img src="../../help_images/cam2" width="600"><
+
+<img src="../../help_images/cam3" width="300">
+
+## Context menu
+
+- Right-clicking while an object is selected displays a series of object manipulation options, such as:
+
+### When a single object is selected -->>
+- Cut
+- Copy
+- Delete
+- Mirror (X-axis)
+- Mirror (Y-axis)
+- Array
+- Rotate
+### If it is a Path
+- Split
+- Hatch (if the path is closed)
+- Convert to rectangle
+
+### When two objects are selected (in addition to the above) -->>
+- Union
+- Difference
+- Intersection
+- Align
+- Convert to Path
+
+### Splitting a Path
+- A path can be split at a selected vertex. The split will occur from the start of the path up to that vertex. 
+
+<img src="../../help_images/divide.png" width="300">
+
+<img src="../../help_images/divide_1.png" width="300">
+
+### Joining two Paths
+- Two paths can be joined together.
+
+<img src="../../help_images/join_1.png" width="300">
+<img src="../../help_images/join_2.png" width="300">
+<img src="../../help_images/join.png" width="300">
+
+### Internal Shading of a Closed Path
+- If you have a closed path, you can apply shading to it, which will then be engraved as a filled area. This shading is created as an independent object, to which you can assign specific laser speed and power settings to achieve varying degrees of shading intensity. 
+
+<img src="../../help_images/shade.png" width="300">
+<img src="../../help_images/shade_1.png" width="300">
+
+- The following shows the result of generating G-code with and without shading:
+
+<img src="../../help_images/shade_2.png" width="350">
+<img src="../../help_images/shade_3.png" width="350">
+
+## Grid and Snap Settings
+- In the lower part of the left-hand panel, you will find the "Visualization" section, which controls the grid and its spacing.
+- Below this is the cursor snap setting and its threshold. Hovering the pointer over the threshold control displays its unit of measurement; the values ​​used correspond to the currently configured unit system.
+
 
 ---
-## Main Actions in 3D CNC Mode
-- In this mode, the Z coordinate is enabled. **This coordinate is the dimension to which the tool will descend from the top face of the material.**
-- Define global parameters for vector objects that do not require independent parameters using the "Stock Settings" and "Tool Settings" buttons. The first opens a dialog box with the material dimensions and the tool's safety height for non-operating movements. The second opens a dialog box to enter the travel speed, tool revolutions, diameter, and depth of cut.
-
-- Independently define the working parameters for each object in the properties panel, "CAM Properties." When using object-specific values, the Z value is disregarded, and the Depth of Cut value from "CAM Properties" is used.
-
-- The rest is the same as in 2D Mode
-
-- **IMPORTANT:** Objects that do not have a Z dimension or have a Z dimension of 0 are drawn at the upper material dimension, since the Z dimension is always considered downwards in 3D mode.
-
-- In the object's specific properties, there are three checkboxes to define the tool's path relative to the object: Centered, Internal, or External. When "Internal" or "External" is selected, an offset from the object is created at a distance equal to the tool radius (as defined in the tool configuration). This line appears as a series of dots and is the path that will be used to generate the G-code.
-
-<img src="../../help_images/cam1" width="400"><img src="../../help_images/cam3" width="300">
-
-<img src="../../help_images/cam2" width="600">
-
 ## Related
 [Visualizer](help:visualizer)
 [Machine Control](help:machine_control)

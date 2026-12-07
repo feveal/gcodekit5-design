@@ -110,6 +110,15 @@ separator.inspector-section-separator {
     margin: 2px;
 }
 
+.designer-toolbox button.designer-compact-button {
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+.designer-toolbox button.designer-icon-button {
+    padding: 0;
+}
+
 .designer-toolbox button:hover {
     background-color: alpha(@accent_bg_color, 0.3);
 }

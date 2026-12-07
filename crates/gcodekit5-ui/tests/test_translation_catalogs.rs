@@ -98,3 +98,11 @@ fn test_translation_catalogs_every_language_is_complete() {
         );
     }
 }
+
+#[test]
+fn test_translation_catalogs_designer_labels_spanish() {
+    let spanish = parse_po("es.po");
+    assert_eq!(spanish["Library"].0, "Biblioteca");
+    assert_eq!(spanish["Visualization"].0, "Visualización");
+    assert_eq!(spanish["Snap threshold in mm"].0, "Umbral de ajuste en mm");
+}

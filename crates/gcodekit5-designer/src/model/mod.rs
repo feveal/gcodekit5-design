@@ -112,10 +112,10 @@ impl Default for RasterImage {
             rotation: 0.0,
             image_data: Vec::new(),
             original_path: None,
-            feed_rate: 2000.0,
-            travel_rate: 3000.0,
+            feed_rate: 5000.0,
+            travel_rate: 8000.0,
             min_power: 0.0,
-            max_power: 20.0, // Only 20%
+            max_power: 5.0, // 5% for testing
             ppi: 254.0,
             bidirectional: true,
             invert: true,

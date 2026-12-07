@@ -222,7 +222,7 @@ fn default_raster_fill_ratio() -> f64 {
 
 // ========== FUNCIONES DEFAULT PARA PARÁMETROS LÁSER ==========
 fn default_travel_rate() -> f64 {
-    3000.0
+    5000.0
 }
 
 fn default_min_power() -> f64 {
@@ -230,7 +230,7 @@ fn default_min_power() -> f64 {
 }
 
 fn default_max_power() -> f64 {
-    20.0
+    5.0 // For testing
 }
 
 fn default_ppi() -> f64 {

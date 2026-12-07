@@ -126,35 +126,16 @@ impl DesignerView {
         left_sidebar.set_halign(gtk4::Align::Fill);
         left_sidebar.append(&toolbox.widget);
 
-        // Keep left sidebar at ~20% of the main window width (set on first map).
-        let last_left_width = Rc::new(std::cell::Cell::new(-1));
-        {
-            let left_sidebar = left_sidebar.clone();
-            let last_left_width = last_left_width.clone();
-            let container_width = container.clone();
-            container.connect_map(move |_| {
-                let left_sidebar = left_sidebar.clone();
-                let last_left_width = last_left_width.clone();
-                let container_width = container_width.clone();
-                gtk4::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
-                    let w = container_width.width();
-                    if w <= 0 {
-                        return gtk4::glib::ControlFlow::Continue;
-                    }
-                    let target = ((w as f64) * 0.20).round() as i32;
-                    let target = target.max(160);
-                    if last_left_width.get() != target {
-                        last_left_width.set(target);
-                        left_sidebar.set_width_request(target);
-                    }
-                    gtk4::glib::ControlFlow::Break
-                });
-            });
-        }
+        let left_scroll = gtk4::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk4::PolicyType::Automatic)
+            .vscrollbar_policy(gtk4::PolicyType::Never)
+            .min_content_width(140)
+            .child(&left_sidebar)
+            .build();
 
         // Paned layout: left sidebar is resizable
         let left_paned = Paned::new(Orientation::Horizontal);
-        left_paned.set_start_child(Some(&left_sidebar));
+        left_paned.set_start_child(Some(&left_scroll));
         left_paned.set_resize_start_child(true);
         left_paned.set_shrink_start_child(false);
 
@@ -256,7 +237,7 @@ impl DesignerView {
         left_paned.set_shrink_end_child(false);
         left_paned.set_hexpand(true);
         left_paned.set_vexpand(true);
-        left_paned.set_position(180); // Initial position for left sidebar
+        left_paned.set_position(140); // Initial position for left sidebar
 
         main_box.append(&left_paned);
 
