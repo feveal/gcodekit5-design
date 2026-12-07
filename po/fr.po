@@ -3148,3 +3148,15 @@ msgstr "R — Ajuster à la fenêtre d’affichage"
 
 msgid "D  —  Fit to Device Working Area"
 msgstr "D — Adapter à la zone de travail"
+
+msgid "Shade"
+msgstr "Ombre"
+
+msgid "Shade Engraving"
+msgstr "Gravure d'ombre"
+
+msgid "Select exactly one path to shade"
+msgstr "Sélectionnez exactement un chemin à ombrer"
+
+msgid "Cannot create a shade: the path contour is not closed"
+msgstr "Impossible de créer l'ombre : le contour du chemin n'est pas fermé"

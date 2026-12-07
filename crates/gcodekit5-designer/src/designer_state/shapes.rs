@@ -23,6 +23,15 @@ pub enum JoinPathError {
     AmbiguousEndpoint,
 }
 
+/// Reasons a shade cannot be created from the selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreateShadeError {
+    /// Exactly one selected path is required.
+    InvalidSelection,
+    /// The path has an open contour or no geometry.
+    OpenContour,
+}
+
 fn same_laser_params(a: &crate::model::LaserParams, b: &crate::model::LaserParams) -> bool {
     a.feed_rate == b.feed_rate
         && a.power_percent == b.power_percent
@@ -233,6 +242,56 @@ impl DesignerState {
         self.canvas.select_shape(first_id, false);
         self.canvas.select_shape(second_id, true);
         true
+    }
+
+    /// Creates a shade (filled-area object) from the single selected closed path.
+    ///
+    /// The original path is kept; the shade is a new selected object with a copy of
+    /// its boundary and the default raster engraving settings.
+    ///
+    /// # Returns
+    /// The new shade ID, or an error if the selection is not one closed path.
+    pub fn create_shade(&mut self) -> Result<u64, CreateShadeError> {
+        let selected: Vec<DrawingObject> = self
+            .canvas
+            .shapes()
+            .filter(|obj| obj.selected)
+            .cloned()
+            .collect();
+        let [original] = selected.as_slice() else {
+            return Err(CreateShadeError::InvalidSelection);
+        };
+        let Shape::Path(path) = &original.shape else {
+            return Err(CreateShadeError::InvalidSelection);
+        };
+
+        let mut contours = 0;
+        for event in path.render().iter() {
+            match event {
+                lyon::path::Event::Begin { .. } => contours += 1,
+                lyon::path::Event::End { close: false, .. } => {
+                    return Err(CreateShadeError::OpenContour);
+                }
+                _ => {}
+            }
+        }
+        if contours == 0 {
+            return Err(CreateShadeError::OpenContour);
+        }
+
+        let id = self.canvas.generate_id();
+        let mut object = original.clone();
+        object.id = id;
+        object.name = "Shade".to_string();
+        object.shape = Shape::Shade(crate::model::DesignShade::new(path.clone()));
+        object.selected = true;
+
+        self.push_command(DesignerCommand::AddShape(AddShape {
+            id,
+            object: Some(object),
+        }));
+        self.canvas.select_shape(id, false);
+        Ok(id)
     }
 
     /// Joins two selected paths at all common open endpoints as one undoable edit.

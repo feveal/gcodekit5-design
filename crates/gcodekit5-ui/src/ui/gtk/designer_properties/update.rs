@@ -191,7 +191,7 @@ impl PropertiesPanel {
                     Shape::Gear(g) => Some(g.laser_params),
                     Shape::Sprocket(s) => Some(s.laser_params),
                     Shape::TimingPulley(tp) => Some(tp.laser_params),
-                    Shape::RasterImage(_) => None,
+                    Shape::RasterImage(_) | Shape::Shade(_) => None,
                 };
 
                 Some((
@@ -220,7 +220,7 @@ impl PropertiesPanel {
                 // --- NUEVO: calcular resumen láser ---
                 let any_raster = selected
                     .iter()
-                    .any(|s| matches!(s.shape, Shape::RasterImage(_)));
+                    .any(|s| matches!(s.shape, Shape::RasterImage(_) | Shape::Shade(_)));
 
                 let all_laser: Vec<gcodekit5_designer::model::LaserParams> = selected
                     .iter()
@@ -236,7 +236,7 @@ impl PropertiesPanel {
                         Shape::Gear(g) => Some(g.laser_params),
                         Shape::Sprocket(s) => Some(s.laser_params),
                         Shape::TimingPulley(s) => Some(s.laser_params),
-                        Shape::RasterImage(_) => None,
+                        Shape::RasterImage(_) | Shape::Shade(_) => None,
                     })
                     .collect();
 
@@ -301,6 +301,10 @@ impl PropertiesPanel {
                         (x2 - x1, y2 - y1, p.rotation)
                     }
                     Shape::RasterImage(r) => (r.width_mm, r.height_mm, r.rotation),
+                    Shape::Shade(s) => {
+                        let (x1, y1, x2, y2) = s.boundary.bounds();
+                        (x2 - x1, y2 - y1, s.boundary.rotation)
+                    }
                     _ => (0.0, 0.0, 0.0),
                 }
             } else {
@@ -334,7 +338,7 @@ impl PropertiesPanel {
             let machine_mode = self.state.borrow().machine_mode();
             let is_laser = machine_mode == MachineMode::Laser2D;
 
-            let is_raster = matches!(shape_opt, Some(Shape::RasterImage(_)));
+            let is_raster = matches!(shape_opt, Some(Shape::RasterImage(_) | Shape::Shade(_)));
             // CAM frame: only relevant for CNC 3D and non-raster shapes.
             self.cam_frame.set_visible(!is_laser && !is_raster);
             self.ops_frame.set_visible(!is_raster && any_not_text);
@@ -450,6 +454,7 @@ impl PropertiesPanel {
             self.cam_frame.set_visible(false);
             self.ops_frame.set_visible(false);
             self.image_engraving_frame.set_visible(false);
+            self.shade_engraving_frame.set_visible(false);
             self.laser_override_frame.set_visible(false);
             self.header.set_text(&t!("Properties"));
 
@@ -634,6 +639,7 @@ impl PropertiesPanel {
             // Reset frames that only some shape kinds show; the match below
             // re-enables the relevant ones.
             self.image_engraving_frame.set_visible(false);
+            self.shade_engraving_frame.set_visible(false);
             self.path_frame.set_visible(false);
             self.standard_check.set_visible(false);
             // --- Object Center
@@ -668,6 +674,7 @@ impl PropertiesPanel {
                     self.ops_frame.set_visible(false);
                     self.cam_frame.set_visible(false);
                     self.image_engraving_frame.set_visible(true);
+                    self.shade_engraving_frame.set_visible(false);
 
                     self.image_feed_rate_entry
                         .set_text(&r.feed_rate.to_string());
@@ -693,6 +700,36 @@ impl PropertiesPanel {
                     // No rotation
                     self.rotation_entry.set_text("0.0");
                     self.rot_frame.set_visible(false);
+                    self.laser_override_frame.set_visible(false);
+                }
+
+                Shape::Shade(s) => {
+                    self.corner_frame.set_visible(false);
+                    self.text_frame.set_visible(false);
+                    self.polygon_frame.set_visible(false);
+                    self.gear_frame.set_visible(false);
+                    self.sprocket_frame.set_visible(false);
+                    self.timing_pulley_frame.set_visible(false);
+                    self.path_frame.set_visible(false);
+                    self.ops_frame.set_visible(false);
+                    self.cam_frame.set_visible(false);
+                    self.image_engraving_frame.set_visible(false);
+                    self.shade_engraving_frame.set_visible(true);
+
+                    if !*self.has_focus.borrow() {
+                        self.shade_feed_rate_entry
+                            .set_text(&s.feed_rate.to_string());
+                        self.shade_travel_rate_entry
+                            .set_text(&s.travel_rate.to_string());
+                        self.shade_power_entry
+                            .set_text(&s.power_percent.to_string());
+                        self.shade_ppi_entry.set_text(&s.ppi.to_string());
+                    }
+                    self.shade_scan_direction_combo
+                        .set_active_id(Some(&s.scan_direction));
+                    self.rotation_entry
+                        .set_text(&format!("{:.1}", s.boundary.rotation));
+                    self.rotation_entry.set_sensitive(true);
                     self.laser_override_frame.set_visible(false);
                 }
 
@@ -1027,6 +1064,7 @@ impl PropertiesPanel {
             self.path_frame.set_visible(false);
             self.standard_check.set_visible(false);
             self.image_engraving_frame.set_visible(false);
+            self.shade_engraving_frame.set_visible(false);
 
             // Calculate bounding box of all selected shapes
             let designer_state = self.state.borrow();

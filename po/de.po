@@ -3138,3 +3138,15 @@ msgstr "R — An Ansichtsfenster anpassen"
 
 msgid "D  —  Fit to Device Working Area"
 msgstr "D — An den Arbeitsbereich anpassen"
+
+msgid "Shade"
+msgstr "Schattierung"
+
+msgid "Shade Engraving"
+msgstr "Schattierungsgravur"
+
+msgid "Select exactly one path to shade"
+msgstr "Genau einen Pfad zum Schattieren auswählen"
+
+msgid "Cannot create a shade: the path contour is not closed"
+msgstr "Schattierung kann nicht erstellt werden: Die Pfadkontur ist nicht geschlossen"

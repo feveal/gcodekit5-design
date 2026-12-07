@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::ui::gtk::common::dialog_window::DialogWindow;
-use gcodekit5_designer::designer_state::JoinPathError;
+use gcodekit5_designer::designer_state::{CreateShadeError, JoinPathError};
 use gcodekit5_designer::font_manager;
 use gcodekit5_designer::model::{
     DesignCircle as Circle, DesignEllipse as Ellipse, DesignLine as Line, DesignPath as PathShape,
@@ -303,6 +303,7 @@ impl DesignerCanvas {
                     "boolean_intersection" => canvas.boolean_intersection(),
                     "divide" => canvas.start_path_division(),
                     "join" => canvas.start_path_join(),
+                    "shade" => canvas.create_shade(),
                     "convert_to_path" => canvas.convert_to_path(),
                     "convert_to_rectangle" => canvas.convert_to_rectangle(),
                     "mirror_x" => canvas.mirror_x(),
@@ -468,6 +469,7 @@ impl DesignerCanvas {
             let join_item = create_item(&t!("Join"), "join");
             join_item.set_sensitive(can_join);
             vbox.append(&join_item);
+            vbox.append(&create_item(&t!("Shade"), "shade"));
             vbox.append(&Separator::new(Orientation::Horizontal));
         }
         let convert_to_path_item = create_item("Convert to Path", "convert_to_path");
@@ -555,6 +557,25 @@ impl DesignerCanvas {
                 }
             }
         });
+    }
+
+    /// Creates a shade from the selected closed path, reporting failures in the status bar.
+    pub(super) fn create_shade(&self) {
+        let result = self.state.borrow_mut().create_shade();
+        match result {
+            Ok(_) => self.notify_model_changed(),
+            Err(error) => {
+                let message = match error {
+                    CreateShadeError::InvalidSelection => t!("Select exactly one path to shade"),
+                    CreateShadeError::OpenContour => {
+                        t!("Cannot create a shade: the path contour is not closed")
+                    }
+                };
+                if let Some(status_bar) = &self.status_bar {
+                    status_bar.set_timed_notice(&message);
+                }
+            }
+        }
     }
 
     pub(super) fn cancel_path_division(&self) -> bool {

@@ -37,8 +37,12 @@ mod test_import_transforms_units;
 mod test_path_split;
 #[path = "test_pocket_holes.rs"]
 mod test_pocket_holes;
+#[path = "test_select_smallest_first.rs"]
+mod test_select_smallest_first;
 #[path = "test_serialization_tool_offset_mode.rs"]
 mod test_serialization_tool_offset_mode;
+#[path = "test_shade_object.rs"]
+mod test_shade_object;
 #[path = "test_shape_model_mirror_bounds.rs"]
 mod test_shape_model_mirror_bounds;
 #[path = "test_undo_order_and_groups.rs"]

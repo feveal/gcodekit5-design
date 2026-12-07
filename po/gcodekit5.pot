@@ -3057,3 +3057,15 @@ msgstr ""
 msgid "D  —  Fit to Device Working Area"
 msgstr ""
 
+
+msgid "Shade"
+msgstr ""
+
+msgid "Shade Engraving"
+msgstr ""
+
+msgid "Select exactly one path to shade"
+msgstr ""
+
+msgid "Cannot create a shade: the path contour is not closed"
+msgstr ""

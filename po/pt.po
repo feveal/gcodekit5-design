@@ -3133,3 +3133,15 @@ msgstr "R — Ajustar à Janela de Visualização"
 
 msgid "D  —  Fit to Device Working Area"
 msgstr "D — Ajustar à Área de Trabalho"
+
+msgid "Shade"
+msgstr "Sombra"
+
+msgid "Shade Engraving"
+msgstr "Gravação de sombra"
+
+msgid "Select exactly one path to shade"
+msgstr "Selecione exatamente um caminho para sombrear"
+
+msgid "Cannot create a shade: the path contour is not closed"
+msgstr "Não é possível criar a sombra: o contorno do caminho não está fechado"

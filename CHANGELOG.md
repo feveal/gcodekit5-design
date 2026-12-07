@@ -1,3 +1,18 @@
+## [1.0.1] - 2026-12-07
+
+### Added
+- **Designer shade object:** New `Shade` object, created from the context menu of one selected closed path (`Sombra` in Spanish). It is an independent filled area that keeps the original path, supports undo/redo and is drawn as a translucent orange fill. Open or invalid selections report a timed notice.
+- **Shade engraving (Laser 2D):** Shades are engraved as a scan-line fill spaced `25.4 / PPI` mm (254 PPI = 0.1 mm), horizontal or vertical, with one constant power. Holes are respected using the even-odd rule and are crossed with rapid moves, never burn moves. Boundary rotation is applied. Shades are ignored in CNC modes.
+- **Shade Engraving properties:** Feed rate, travel rate, power, PPI and scan direction, edited with undo support. Shades are saved and loaded with the design file.
+- **Translations:** New shade strings in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
+
+### Changed
+- **Designer selection:** A click now selects the smallest object under the pointer (by bounding-box area; ties keep the topmost), so objects nested inside larger ones, such as the inner paths of a complex drawing, can be picked directly. Groups are still selected as a whole.
+- **Version:** The application is now version 1.0.1.
+
+### Fixed
+- **Boolean results and offset:** Paths created from boolean operations are now closed, so offsetting them no longer returns the shape unchanged and keeps holes (fixes `test_offset_keeps_holes_and_moves_them`).
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

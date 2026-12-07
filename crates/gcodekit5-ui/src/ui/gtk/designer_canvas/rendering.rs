@@ -520,6 +520,7 @@ impl DesignerCanvas {
         }
 
         match shape {
+            Shape::Shade(shade) => Self::selection_bounds(&Shape::Path(shade.boundary.clone())),
             Shape::RasterImage(raster) => raster.bounds(),
             Shape::Rectangle(rect) => {
                 if rect.rotation.abs() <= 1e-9 {
@@ -612,6 +613,55 @@ impl DesignerCanvas {
         cr.new_path();
 
         match shape {
+            Shape::Shade(shade) => {
+                let (x1, y1, x2, y2) = shade.boundary.bounds();
+                let cx = (x1 + x2) / 2.0;
+                let cy = (y1 + y2) / 2.0;
+
+                let _ = cr.save();
+                if shade.boundary.rotation.abs() > 1e-9 {
+                    cr.translate(cx, cy);
+                    cr.rotate(shade.boundary.rotation.to_radians());
+                    cr.translate(-cx, -cy);
+                }
+                for event in shade.boundary.render().iter() {
+                    match event {
+                        lyon::path::Event::Begin { at } => cr.move_to(at.x as f64, at.y as f64),
+                        lyon::path::Event::Line { to, .. } => cr.line_to(to.x as f64, to.y as f64),
+                        lyon::path::Event::Quadratic { ctrl, to, .. } => {
+                            let (x0, y0) = cr.current_point().unwrap_or((0.0, 0.0));
+                            cr.curve_to(
+                                x0 + (2.0 / 3.0) * (ctrl.x as f64 - x0),
+                                y0 + (2.0 / 3.0) * (ctrl.y as f64 - y0),
+                                to.x as f64 + (2.0 / 3.0) * (ctrl.x as f64 - to.x as f64),
+                                to.y as f64 + (2.0 / 3.0) * (ctrl.y as f64 - to.y as f64),
+                                to.x as f64,
+                                to.y as f64,
+                            );
+                        }
+                        lyon::path::Event::Cubic {
+                            ctrl1, ctrl2, to, ..
+                        } => cr.curve_to(
+                            ctrl1.x as f64,
+                            ctrl1.y as f64,
+                            ctrl2.x as f64,
+                            ctrl2.y as f64,
+                            to.x as f64,
+                            to.y as f64,
+                        ),
+                        lyon::path::Event::End { close, .. } => {
+                            if close {
+                                cr.close_path();
+                            }
+                        }
+                    }
+                }
+                cr.set_fill_rule(gtk4::cairo::FillRule::EvenOdd);
+                cr.set_source_rgba(0.9, 0.5, 0.1, 0.4);
+                let _ = cr.fill();
+                let _ = cr.restore();
+                Self::draw_shape_geometry(cr, &Shape::Path(shade.boundary.clone()));
+            }
             Shape::RasterImage(raster) => {
                 // Load the image from the data
                 if let Ok(img) = image::load_from_memory(&raster.image_data) {
@@ -1204,6 +1254,9 @@ impl DesignerCanvas {
                         let (px1, py1, _, _) = path_shape.bounds();
                         path_shape.translate(expected_x1 - px1, expected_y1 - py1);
                     }
+                }
+                Shape::Shade(shade) => {
+                    shade.boundary.scale(sx, sy, anchor);
                 }
                 Shape::Text(text) => {
                     text.scale(sx, sy, anchor);

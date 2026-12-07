@@ -20,7 +20,7 @@ mod shapes;
 mod transforms;
 mod viewport;
 
-pub use shapes::JoinPathError;
+pub use shapes::{CreateShadeError, JoinPathError};
 
 use crate::commands::DesignerCommand;
 use crate::stock_removal::StockMaterial;

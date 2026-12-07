@@ -24,6 +24,7 @@ mod line;
 mod path;
 mod polygon;
 mod rectangle;
+mod shade;
 mod sprocket;
 mod text;
 mod timing_pulley;
@@ -38,6 +39,7 @@ pub use path::ParametricPathSource;
 pub use path::PathJoinError;
 pub use polygon::DesignPolygon;
 pub use rectangle::DesignRectangle;
+pub use shade::DesignShade;
 pub use sprocket::DesignSprocket;
 pub use text::DesignText;
 pub use timing_pulley::DesignTimingPulley;
@@ -341,6 +343,7 @@ pub enum ShapeType {
     Sprocket,
     TimingPulley,
     RasterImage,
+    Shade,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -357,6 +360,7 @@ pub enum Shape {
     Sprocket(DesignSprocket),
     TimingPulley(DesignTimingPulley),
     RasterImage(RasterImage),
+    Shade(DesignShade),
 }
 
 impl DesignerShape for Shape {
@@ -374,6 +378,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.render(),
             Shape::TimingPulley(s) => s.render(),
             Shape::RasterImage(s) => s.render(),
+            Shape::Shade(s) => s.render(),
         }
     }
 
@@ -391,6 +396,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.as_csg(),
             Shape::TimingPulley(s) => s.as_csg(),
             Shape::RasterImage(s) => s.as_csg(),
+            Shape::Shade(s) => s.as_csg(),
         }
     }
 
@@ -408,6 +414,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.bounds(),
             Shape::TimingPulley(s) => s.bounds(),
             Shape::RasterImage(s) => s.bounds(),
+            Shape::Shade(s) => s.bounds(),
         }
     }
 
@@ -425,6 +432,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.transform(t),
             Shape::TimingPulley(s) => s.transform(t),
             Shape::RasterImage(s) => s.transform(t),
+            Shape::Shade(s) => s.transform(t),
         }
     }
 
@@ -442,6 +450,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.properties(),
             Shape::TimingPulley(s) => s.properties(),
             Shape::RasterImage(s) => s.properties(),
+            Shape::Shade(s) => s.properties(),
         }
     }
 
@@ -459,6 +468,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.contains_point(p, tolerance),
             Shape::TimingPulley(s) => s.contains_point(p, tolerance),
             Shape::RasterImage(s) => s.contains_point(p, tolerance),
+            Shape::Shade(s) => s.contains_point(p, tolerance),
         }
     }
 
@@ -476,6 +486,7 @@ impl DesignerShape for Shape {
             Shape::Sprocket(s) => s.resize(handle, dx, dy),
             Shape::TimingPulley(s) => s.resize(handle, dx, dy),
             Shape::RasterImage(s) => s.resize(handle, dx, dy),
+            Shape::Shade(s) => s.resize(handle, dx, dy),
         }
     }
 }
@@ -495,6 +506,7 @@ impl Shape {
             Shape::Sprocket(_) => ShapeType::Sprocket,
             Shape::TimingPulley(_) => ShapeType::TimingPulley,
             Shape::RasterImage(_) => ShapeType::RasterImage,
+            Shape::Shade(_) => ShapeType::Shade,
         }
     }
 
@@ -513,6 +525,7 @@ impl Shape {
             Shape::Sprocket(s) => s.rotation,
             Shape::TimingPulley(s) => s.rotation,
             Shape::RasterImage(s) => s.rotation,
+            Shape::Shade(s) => s.boundary.rotation,
         }
     }
 
@@ -530,6 +543,7 @@ impl Shape {
             Shape::Sprocket(s) => s,
             Shape::TimingPulley(s) => s,
             Shape::RasterImage(s) => s,
+            Shape::Shade(s) => s,
         }
     }
 
@@ -549,6 +563,7 @@ impl Shape {
                 Shape::Sprocket(s) => s.rotation,
                 Shape::TimingPulley(s) => s.rotation,
                 Shape::RasterImage(s) => s.rotation,
+                Shape::Shade(s) => s.boundary.rotation,
             },
             closed: false,
             original_path: None,

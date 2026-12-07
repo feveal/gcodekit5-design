@@ -155,6 +155,7 @@ impl DrawingObject {
             ShapeType::Sprocket => "Sprocket",
             ShapeType::TimingPulley => "Timing Pulley",
             ShapeType::RasterImage => "Raster Image",
+            ShapeType::Shade => "Shade",
         }
         .to_string();
 

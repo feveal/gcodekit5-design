@@ -24,7 +24,7 @@ fn set_shape_laser_params(shape: &mut Shape, params: LaserParams) {
         Shape::Gear(s) => s.laser_params = params,
         Shape::Sprocket(s) => s.laser_params = params,
         Shape::TimingPulley(s) => s.laser_params = params,
-        Shape::RasterImage(_) => {}
+        Shape::RasterImage(_) | Shape::Shade(_) => {}
     }
 }
 
@@ -73,7 +73,7 @@ fn apply_laser_override(panel: &PropertiesPanel) {
         };
 
         change_selected_with_undo(&mut designer_state, "Change Laser Override", |obj| {
-            if matches!(obj.shape, Shape::RasterImage(_)) {
+            if matches!(obj.shape, Shape::RasterImage(_) | Shape::Shade(_)) {
                 return false;
             }
             let old = obj.laser_params;

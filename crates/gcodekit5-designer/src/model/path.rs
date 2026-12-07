@@ -364,7 +364,8 @@ impl DesignPath {
         Self {
             sketch,
             rotation: 0.0,
-            closed: false,
+            // A CSG sketch is a filled region, so its outlines are closed.
+            closed: true,
             original_path: None,
             lock_aspect_ratio: false,
             parametric_source: None,

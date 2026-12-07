@@ -548,6 +548,7 @@ impl LayersPanel {
                         gcodekit5_designer::model::Shape::Sprocket(_) => t!("Spro"),
                         gcodekit5_designer::model::Shape::TimingPulley(_) => t!("Timing Pulley"),
                         gcodekit5_designer::model::Shape::RasterImage(_) => t!("Image"),
+                        gcodekit5_designer::model::Shape::Shade(_) => t!("Shade"),
                     };
 
                     let position = positions.get(&shape_obj.id).copied().unwrap_or(0);

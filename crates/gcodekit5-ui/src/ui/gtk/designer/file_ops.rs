@@ -1145,6 +1145,8 @@ impl DesignerView {
                                 svg.push_str(&format!(r#"<path d="{}" style="{}" />"#, transformed_d, style));
                             }
 
+                            // Shades are display-only until shade engraving exists.
+                            Shape::Shade(_) => {}
                             Shape::RasterImage(r) => {
                                 let (x1, y1, x2, y2) = r.bounds();
                                 let y1_svg = y_to_svg(y1);

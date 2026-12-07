@@ -851,6 +851,67 @@ impl PropertiesPanel {
         )
     }
 
+    pub(crate) fn build_shade_engraving_section() -> (
+        Frame,
+        Entry,    // feed_rate
+        Entry,    // travel_rate
+        Entry,    // power
+        Entry,    // ppi
+        DropDown, // scan_direction
+    ) {
+        let frame = Self::create_section(&t!("Shade Engraving"));
+        let grid = gtk4::Grid::builder()
+            .row_spacing(8)
+            .column_spacing(8)
+            .margin_start(8)
+            .margin_end(8)
+            .margin_top(8)
+            .margin_bottom(8)
+            .build();
+        let defaults = RasterImage::default();
+
+        let make_row = |row: i32, label: &str, unit: &str, value: String| -> Entry {
+            let label = Label::new(Some(label));
+            label.set_halign(gtk4::Align::Start);
+            let entry = Entry::new();
+            entry.set_max_width_chars(8);
+            entry.set_text(&value);
+            grid.attach(&label, 0, row, 1, 1);
+            grid.attach(&entry, 1, row, 1, 1);
+            grid.attach(&Label::new(Some(unit)), 2, row, 1, 1);
+            entry
+        };
+        let feed_entry = make_row(0, &t!("Feed Rate:"), "mm/s", defaults.feed_rate.to_string());
+        let travel_entry = make_row(
+            1,
+            &t!("Travel Rate:"),
+            "mm/s",
+            defaults.travel_rate.to_string(),
+        );
+        let power_entry = make_row(2, &t!("Power:"), "%", defaults.max_power.to_string());
+        let ppi_entry = make_row(3, &t!("Resolution:"), "PPI", defaults.ppi.to_string());
+
+        let scan_label = Label::new(Some(&t!("Scan:")));
+        scan_label.set_halign(gtk4::Align::Start);
+        let scan_combo = new_text_dropdown();
+        scan_combo.append(Some("horizontal"), &t!("Horizontal"));
+        scan_combo.append(Some("vertical"), &t!("Vertical"));
+        scan_combo.set_active_id(Some(&defaults.scan_direction));
+        grid.attach(&scan_label, 0, 4, 1, 1);
+        grid.attach(&scan_combo, 1, 4, 1, 1);
+
+        frame.set_child(Some(&grid));
+        frame.set_visible(false);
+        (
+            frame,
+            feed_entry,
+            travel_entry,
+            power_entry,
+            ppi_entry,
+            scan_combo,
+        )
+    }
+
     pub(crate) fn build_laser_override_section() -> (
         Frame,
         CheckButton, // use_global

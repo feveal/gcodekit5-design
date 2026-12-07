@@ -35,7 +35,9 @@ impl DesignerState {
             crate::model::Shape::Gear(s) => s.laser_params.use_global,
             crate::model::Shape::Sprocket(s) => s.laser_params.use_global,
             crate::model::Shape::TimingPulley(s) => s.laser_params.use_global,
-            crate::model::Shape::RasterImage(_) => shape.laser_params.use_global,
+            crate::model::Shape::RasterImage(_) | crate::model::Shape::Shade(_) => {
+                shape.laser_params.use_global
+            }
         }
     }
 
@@ -52,7 +54,7 @@ impl DesignerState {
             crate::model::Shape::Gear(s) => s.laser_params = params,
             crate::model::Shape::Sprocket(s) => s.laser_params = params,
             crate::model::Shape::TimingPulley(s) => s.laser_params = params,
-            crate::model::Shape::RasterImage(_) => {}
+            crate::model::Shape::RasterImage(_) | crate::model::Shape::Shade(_) => {}
         }
     }
 
@@ -234,6 +236,13 @@ impl DesignerState {
             let Some(shape_obj) = self.canvas.shape_store.get(shape_id) else {
                 continue;
             };
+
+            // Shades engrave as a laser fill; they have no CNC toolpath.
+            if matches!(shape_obj.shape, crate::model::Shape::Shade(_))
+                && self.machine_mode() != MachineMode::Laser2D
+            {
+                continue;
+            }
 
             if !selected_ids.is_empty() && !selected_ids.contains(&shape_obj.id) {
                 continue; // Saltar si no está en la selección
@@ -511,8 +520,8 @@ impl DesignerState {
                     }
                 }
 
-                crate::model::Shape::RasterImage(_) => {
-                    // Raster images do not directly generate a toolpath.
+                crate::model::Shape::RasterImage(_) | crate::model::Shape::Shade(_) => {
+                    // Raster images and shades are engraved by their own G-code emitters.
                     (Vec::new(), false)
                 }
 
@@ -587,6 +596,13 @@ impl DesignerState {
                     self.toolpath_generator
                         .set_spindle_speed(self.tool_settings.spindle_speed);
                 }
+            }
+
+            if let crate::model::Shape::Shade(shade) = &shape.shape {
+                gcode.push_str(&format!("\n; Shade ID={}\n", shape.id));
+                gcode.push_str(&format!("; Name: {}\n", shape.name));
+                gcode.push_str(&crate::engraving::generate_shade_gcode(shade));
+                continue;
             }
 
             if let crate::model::Shape::RasterImage(raster) = &shape.shape {
@@ -930,6 +946,7 @@ impl DesignerState {
                     gcode.push_str(&format!("; Original file: {}\n", path.display()));
                 }
             }
+            crate::model::Shape::Shade(_) => {}
         }
     }
 }

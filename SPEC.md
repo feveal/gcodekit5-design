@@ -1,8 +1,17 @@
 # GCodeKit5 - Specification Document
 
-**Version**: 1.0.0
-**Last Updated**: 2026-12-06
+**Version**: 1.0.1
+**Last Updated**: 2026-12-07
 **Status**: Stable Release
+
+### 1.0.1 - Designer Shade Object and Selection
+- ✅ **Shade object**: right-click one selected closed path and choose `Shade` to create an independent filled-area object (the original path is kept). Open contours or a selection other than exactly one path show a timed notice. Creation supports undo/redo; shades are serialized as `shape_type "shade"` (boundary SVG path data plus feed, travel, power, PPI and scan direction).
+  - Canvas: translucent orange even-odd fill with the outline drawn on top.
+  - Properties (`Shade Engraving`): feed rate, travel rate, single power (0-100 %), resolution in PPI (default 254) and scan direction (horizontal or vertical).
+  - G-code (Laser 2D only): scan lines spaced `25.4 / PPI` mm, spans computed with the even-odd rule from the flattened boundary (holes excluded, rotation applied), one `G0` rapid to each span start and one `G1 ... S<power*10> M4` burn move per span. CNC modes ignore shades. Shades are not exported to SVG and have no toolpath preview.
+  - SVG/DXF import of shades or gradients/hatches is intentionally not supported; shades are created inside GCodeKit5.
+- ✅ **Selection**: a click selects the smallest object (bounding-box area) under the pointer; equal areas keep the topmost; groups are selected whole. Paths are hit-tested by distance to their stroke.
+- ✅ **Boolean results**: paths produced by boolean operations are closed, so offset keeps their holes.
 
 ### 1.0.0 - Unified Designer/Visualizer Controls
 - ✅ **Mouse controls**

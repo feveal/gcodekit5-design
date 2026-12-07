@@ -484,6 +484,7 @@ impl DesignFile {
             ShapeType::Sprocket => "sprocket",
             ShapeType::TimingPulley => "timing_pulley",
             ShapeType::RasterImage => "raster_image",
+            ShapeType::Shade => "shade",
         };
 
         let rotation = obj.shape.rotation();
@@ -506,6 +507,8 @@ impl DesignFile {
                 path_shape.to_svg_path(),
                 path_shape.parametric_source.clone(),
             )
+        } else if let Shape::Shade(shade) = &obj.shape {
+            (shade.boundary.to_svg_path(), None)
         } else {
             (String::new(), None)
         };
@@ -583,7 +586,20 @@ impl DesignFile {
             scan_direction,
             dithering,
             halftone_threshold,
-        ) = if let Shape::RasterImage(raster) = &obj.shape {
+        ) = if let Shape::Shade(shade) = &obj.shape {
+            (
+                shade.feed_rate,
+                shade.travel_rate,
+                default_min_power(),
+                shade.power_percent,
+                shade.ppi,
+                default_bidirectional(),
+                default_invert(),
+                shade.scan_direction.clone(),
+                default_dithering(),
+                default_halftone_threshold(),
+            )
+        } else if let Shape::RasterImage(raster) = &obj.shape {
             (
                 raster.feed_rate,
                 raster.travel_rate,
@@ -794,6 +810,20 @@ impl DesignFile {
                     }
                 }
             }
+            "shade" => match PathShape::from_svg_path(&data.path_data) {
+                Some(boundary) => {
+                    let mut shade = crate::model::DesignShade::new(boundary);
+                    shade.feed_rate = data.feed_rate;
+                    shade.travel_rate = data.travel_rate;
+                    shade.power_percent = data.max_power;
+                    shade.ppi = data.ppi;
+                    shade.scan_direction = data.scan_direction.clone();
+                    Shape::Shade(shade)
+                }
+                None => {
+                    return Err(anyhow::anyhow!("Invalid shade boundary path data"));
+                }
+            },
             "gear" => {
                 let center = Point::new(data.x, data.y);
                 let mut gear = DesignGear::new(center, data.module, data.teeth);
@@ -898,6 +928,7 @@ impl DesignFile {
             Shape::Sprocket(s) => s.rotation = data.rotation,
             Shape::TimingPulley(s) => s.rotation = data.rotation,
             Shape::RasterImage(s) => s.rotation = data.rotation,
+            Shape::Shade(s) => s.boundary.rotation = data.rotation,
         }
 
         let operation_type = match data.operation_type.as_str() {
@@ -918,6 +949,7 @@ impl DesignFile {
             crate::model::ShapeType::Sprocket => "Sprocket",
             crate::model::ShapeType::TimingPulley => "Timing Pulley",
             crate::model::ShapeType::RasterImage => "Raster Image",
+            crate::model::ShapeType::Shade => "Shade",
         };
 
         Ok(DrawingObject {

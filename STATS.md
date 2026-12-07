@@ -1,8 +1,8 @@
 # Project Statistics
-Last Updated: 2026-11-16 (1.2.0-beta.2)
+Last Updated: 2026-12-07 (1.0.1)
 
-Current snapshot (`git ls-files '*.rs' | xargs cat | wc -l`, 2026-11-16, after merging PR #104):
-305 Rust files, 115,022 lines; 436 tests (`cargo nextest run --workspace --exclude gcodekit5-design`).
+Current snapshot (`git ls-files '*.rs' | xargs cat | wc -l`, 2026-12-07, version 1.0.1):
+318 Rust files, 120,466 lines; 506 tests (`cargo nextest list --workspace`).
 
 The table below is the earlier 0.55.0-alpha.1 snapshot (2026-05-16).
 

@@ -277,7 +277,9 @@ impl DesignerState {
                         // transform only translates; baking a path moves the centre its
                         // stored rotation pivots on). Orbit their centre around the
                         // group centre and add the angle to that rotation instead.
-                        crate::model::Shape::RasterImage(_) | crate::model::Shape::Path(_) => {
+                        crate::model::Shape::RasterImage(_)
+                        | crate::model::Shape::Path(_)
+                        | crate::model::Shape::Shade(_) => {
                             let (sx1, sy1, sx2, sy2) = obj.shape.bounds();
                             let dx = (sx1 + sx2) / 2.0 - center_x;
                             let dy = (sy1 + sy2) / 2.0 - center_y;
@@ -288,6 +290,7 @@ impl DesignerState {
                             match &mut new_obj.shape {
                                 crate::model::Shape::RasterImage(s) => s.rotation += angle_delta,
                                 crate::model::Shape::Path(s) => s.rotation += angle_delta,
+                                crate::model::Shape::Shade(s) => s.boundary.rotation += angle_delta,
                                 _ => {}
                             }
                         }
@@ -336,6 +339,7 @@ impl DesignerState {
                     crate::model::Shape::Sprocket(s) => s.rotation = rotation,
                     crate::model::Shape::TimingPulley(s) => s.rotation = rotation,
                     crate::model::Shape::RasterImage(s) => s.rotation = rotation,
+                    crate::model::Shape::Shade(s) => s.boundary.rotation = rotation,
                 }
                 true
             });

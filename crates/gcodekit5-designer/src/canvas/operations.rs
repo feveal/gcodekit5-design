@@ -285,6 +285,7 @@ impl Canvas {
                     scaled.translate(dx, dy);
                     Shape::Path(scaled)
                 }
+                Shape::Shade(_) => shape.clone(),
                 Shape::Text(text) => Shape::Text(TextShape::new(
                     text.text.clone(),
                     snapped_x1,
@@ -523,6 +524,7 @@ impl Canvas {
                         }
                     }
 
+                    ShapeType::Shade => shape.clone(),
                     ShapeType::RasterImage => {
                         // For raster images, maintain the original shape or clone
                         shape.clone()

@@ -4,13 +4,17 @@ A modern, cross-platform G-Code sender for Laser and CNC machine controller writ
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE-MIT)
 [![License: APACHE](https://img.shields.io/badge/license-apache-blue.svg)](LICENSE-APACHE)
-[![Version](https://img.shields.io/badge/Version-1.0.0-brightgreen.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.0.1-brightgreen.svg)](CHANGELOG.md)
 
 ## Overview
 
 GCodeKit5 is a Rust-based CNC machine controller providing a modern alternative to Universal G-Code Sender. It supports multiple controller firmware types including GRBL, grblHAL, TinyG, g2core, Smoothieware, and FluidNC through a unified, intuitive interface built with the GTK4 UI framework.
 
 <img src="crates/gcodekit5-ui/resources/help_images/designer.png" alt="Designer" width="800">
+
+## What's new in 1.0.1
+- **Shade object:** Right-click a closed path and choose `Shade` to create an independent filled area with its own feed, travel rate, power, PPI (254 PPI = 0.1 mm spacing) and scan direction. In Laser 2D it is engraved as a scan-line fill that respects interior holes.
+- **Smarter selection:** A click selects the smallest object under the pointer, so paths nested inside larger ones can be picked directly.
 
 ## What's new in 1.0.0
 - **Path editing:** Divide a path at an existing vertex or join selected paths at matching endpoints within 0.1 mm. Both operations support undo and redo.
@@ -143,6 +147,7 @@ This modular structure enables:
   - Proper handling of multi-part SVG paths (z/m command sequences)
   - Automatically detects path discontinuities and uses rapid moves for disconnected segments
   - Example: 37-path tiger head design converts to 26,000+ precise movement commands with optimal path breaks
+- **Shade (laser fill)**: Create a filled-area object from a closed path (context menu `Shade`), engraved with a single power at a selectable PPI and scan direction; holes are respected.
 - **Interactive Editing**:
   - Zoom, pan, and fit-to-view controls
   - Floating status panel (Zoom, Pan, Grid)

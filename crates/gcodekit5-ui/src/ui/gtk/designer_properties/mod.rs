@@ -166,6 +166,13 @@ pub struct PropertiesPanel {
     pub(crate) image_invert_check: CheckButton,
     pub(crate) image_dithering_combo: DropDown,
     pub(crate) image_halftone_threshold_entry: Entry,
+    // Shade engraving widgets
+    pub(crate) shade_engraving_frame: Frame,
+    pub(crate) shade_feed_rate_entry: Entry,
+    pub(crate) shade_travel_rate_entry: Entry,
+    pub(crate) shade_power_entry: Entry,
+    pub(crate) shade_ppi_entry: Entry,
+    pub(crate) shade_scan_direction_combo: DropDown,
     // Laser override widgets
     pub(crate) laser_override_frame: Frame,
     pub(crate) laser_use_global_check: CheckButton,
@@ -323,6 +330,15 @@ impl PropertiesPanel {
             image_halftone_threshold_entry,
         ) = Self::build_image_engraving_section();
         content.append(&image_engraving_frame);
+        let (
+            shade_engraving_frame,
+            shade_feed_rate_entry,
+            shade_travel_rate_entry,
+            shade_power_entry,
+            shade_ppi_entry,
+            shade_scan_direction_combo,
+        ) = Self::build_shade_engraving_section();
+        content.append(&shade_engraving_frame);
         // Empty state message
         let empty_label = Label::new(Some(&t!("Select a shape to edit its properties")));
         empty_label.add_css_class("dim-label");
@@ -407,6 +423,12 @@ impl PropertiesPanel {
             image_invert_check,
             image_dithering_combo,
             image_halftone_threshold_entry,
+            shade_engraving_frame,
+            shade_feed_rate_entry,
+            shade_travel_rate_entry,
+            shade_power_entry,
+            shade_ppi_entry,
+            shade_scan_direction_combo,
             laser_override_frame,
             laser_use_global_check,
             laser_feed_rate_entry,
@@ -761,6 +783,8 @@ impl PropertiesPanel {
             self.updating.clone(),
             self.has_focus.clone(),
         );
+        // Shade engraving handlers
+        handlers::shade::setup_shade_handlers(self);
         // Laser override handlers
         handlers::laser_override::setup_laser_override_handlers(self);
         // Tool Offset mode hadlers

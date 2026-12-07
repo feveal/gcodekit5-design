@@ -128,7 +128,7 @@ fn shape_preview_toolpaths(
         }
         Shape::Polygon(polygon) => generator.generate_polygon_contour(polygon, step_down),
         // Raster images are engraved line by line, not as a vector toolpath.
-        Shape::RasterImage(_) => Vec::new(),
+        Shape::RasterImage(_) | Shape::Shade(_) => Vec::new(),
 
         // Gears, sprockets, and timing pulleys go through their rendered outline, as in G-code.
         Shape::Gear(_) | Shape::Sprocket(_) | Shape::TimingPulley(_) => {
