@@ -127,6 +127,7 @@ pub struct PropertiesPanel {
 
     // Geometry Ops widgets
     pub(crate) offset_entry: Entry,
+    pub(crate) keep_original_check: CheckButton,
     pub(crate) chamfer_entry: Entry,
 
     // Unit Labels
@@ -295,8 +296,14 @@ impl PropertiesPanel {
         ) = Self::build_timing_pulley_section();
         content.append(&timing_pulley_frame);
 
-        let (ops_frame, offset_entry, chamfer_entry, offset_unit_label, chamfer_unit_label) =
-            Self::build_geometry_ops_section();
+        let (
+            ops_frame,
+            offset_entry,
+            keep_original_check,
+            chamfer_entry,
+            offset_unit_label,
+            chamfer_unit_label,
+        ) = Self::build_geometry_ops_section();
         content.append(&ops_frame);
 
         let (
@@ -411,6 +418,7 @@ impl PropertiesPanel {
             cam_internal_check,
             cam_external_check,
             offset_entry,
+            keep_original_check,
             chamfer_entry,
             image_engraving_frame,
             image_feed_rate_entry,
@@ -706,6 +714,12 @@ impl PropertiesPanel {
             self.measurement_system.clone(),
             self.updating.clone(),
             self.has_focus.clone(),
+        );
+        handlers::effects::setup_keep_original_handler(
+            &self.keep_original_check,
+            self.state.clone(),
+            self.redraw_callback.clone(),
+            self.updating.clone(),
         );
         handlers::effects::setup_chamfer_handler(
             &self.chamfer_entry,

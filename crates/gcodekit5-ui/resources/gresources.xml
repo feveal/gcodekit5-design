@@ -102,5 +102,9 @@
     <file compressed="true" alias="help_images/shade_3.png">help_images/shade_3.png</file>
     <file compressed="true" alias="help_images/library.png">help_images/library.png</file>
     <file compressed="true" alias="help_images/stock_settings.png">help_images/stock_settings.png</file>
+    <file compressed="true" alias="help_images/modes.png">help_images/modes.png</file>
+    <file compressed="true" alias="help_images/tools.png">help_images/tools.png</file>
+    <file compressed="true" alias="help_images/text_to_path.png">help_images/text_to_path.png</file>
+    <file compressed="true" alias="help_images/offset.png">help_images/offset.png</file>
   </gresource>
 </gresources>

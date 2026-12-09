@@ -244,6 +244,11 @@ impl DesignerCanvas {
 
             Self::draw_shape_geometry(cr, &display_shape);
 
+            // "Keep original": also draw the un-offset shape, matching the G-code.
+            if let Some(original) = obj.original_copy() {
+                Self::draw_shape_geometry(cr, &original.get_effective_shape());
+            }
+
             // Draw resize handles on the visible shape.
             if selected_count <= 1 && obj.selected {
                 let bounds = Self::selection_bounds(&display_shape);

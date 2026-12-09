@@ -4,13 +4,20 @@ El diseñador tiene dos modos diferenciados de trabajo: "Laser 2D" y "CNC 3D". S
 
 En el modo Láser 2D no existe la coordenada Z por lo que está inhabilitada. Este modo se usa principalmente para grabado y corte por láser. En él se puede crear y editar objetos mediante las herramientas propias e importar diseños vectoriales como DXF y SVG. También se pueden importar Imágenes jpg, png, tiff, etc para el grabado.
 
+        Modo láser                    Modo CNC
+  <img src="../../help_images/modes.png" alt="Modos Láser y CNC" width="300">
+
   <img src="../../help_images/designer.png" alt="Diseñador" width="700">
+  
+- Dependiendo del modo seleccionado se podrán activar o desactivar algunas funciones, por ejemplo en modo CNC 3D no se pueden importar imágenes raster. O en modo Láser no está habilitada la coordenada Z (El láser no tiene Z). Tampoco está habilitado el icono de "Configuración de material en Bruto"
 
 ## Herramientas
 
 En la esquina superior izquierda se encuentra el panel de herramientas de selección y dibujo. Con ellas se pueden crear rectángulos, círculos, lineas, elipses, triángulos, polígonos, polilineas (cerradas o abiertas) y Texto. Cada una de estas pormas tienen sus propiedades específicas en el panel Inspector de la derecha.
 
-## Acciones principales de las Herramientas
+  <img src="../../help_images/tools.png" alt="Herramientas" width="180">
+
+## Acciones principales
 - Dibujar primitivas (rectángulos, círculos, líneas, elipses, polilineas, triangulos, Polígonos)
 - Añadir texto
 - Añadir imágenes incluso hacer una composición de varias junto con los objetos vectoriales
@@ -19,10 +26,21 @@ En la esquina superior izquierda se encuentra el panel de herramientas de selecc
 - Definir independientemente los parámetros de cada objeto vectoriales mediante sus propiedades
 - Reordenar los Objetos en el panel de Objetos que se utilizará para la generación del G-code
 - Importar archivos DXF y SVG.
-- Advertencia de Fuera de Límites. Si algún punto sale fuera del área de trabajo, aparecerá en el G-code una advertencia de Fuera de Límites para que el usuario determine que hacer
 - Exportar a G-code o SVG
 - Generar el "Frame" para ajuste del material en máquina
 - Generar el G-code final. Al generar el G-code se salta a la pestaña del Visualizador para comprobar el resultado antes de lanzar el trabajo.
+- Algunas funciones como radio en las eesquinas de un objeto, solo están disponibles para los Path. Si lo desea, mediante el menú contextual puede convertir un objeto como el Texto en Path y de ese modo poder hacer offset y otras operaciones exclusivas para los Path.
+
+- Ejemplo: Convertir texto en Path.
+
+  <img src="../../help_images/text_to_path.png" alt="Texto a Path" width="500">
+
+- Ejemplo: Desfase no manteniendo el original o manteniendo el original
+
+  <img src="../../help_images/offset.png" alt="Desfase" width="500">
+
+## Advertencias
+- Advertencia de Fuera de Límites. Si algún punto sale fuera del área de trabajo, aparecerá Un diálogo indicando Fuera de Límites para que el usuario determine que hacer. También se añade un mensaje al comienzo de G-code.
 
 ## Biblioteca
 

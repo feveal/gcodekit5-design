@@ -286,6 +286,33 @@ impl DesignerState {
         self.push_command(cmd);
     }
 
+    /// Sets whether the selected shapes keep their original geometry next to the
+    /// offset result (drawn and cut). Recorded as a single undo step.
+    pub fn set_keep_original_selected(&mut self, keep: bool) {
+        let commands: Vec<DesignerCommand> = self
+            .canvas
+            .shapes()
+            .filter(|s| s.selected && s.keep_original != keep)
+            .map(|obj| {
+                let mut new_obj = obj.clone();
+                new_obj.keep_original = keep;
+                DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: obj.id,
+                    old_state: obj.clone(),
+                    new_state: new_obj,
+                })
+            })
+            .collect();
+
+        if commands.is_empty() {
+            return;
+        }
+        self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+            commands,
+            name: "Keep Original".to_string(),
+        }));
+    }
+
     /// Sets the fillet for the selected shapes.
     pub fn set_fillet_selected(&mut self, radius: f64) {
         self.set_corner_selected("Set Fillet", |o| o.fillet = radius, |o| o.chamfer = 0.0);

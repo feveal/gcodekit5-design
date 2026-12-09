@@ -1395,11 +1395,14 @@ msgstr "Ajustar"
 msgid "Snap to grid"
 msgstr "Ajustar à grelha"
 
-msgid "Snap threshold"
-msgstr "Limiar de ajuste"
+msgid "Snap threshold in mm"
+msgstr "Limiar de ajuste em mm"
 
-msgid "View Controls"
-msgstr "Controlos de vista"
+msgid "Snap threshold in inches"
+msgstr "Limiar de ajuste em polegadas"
+
+msgid "Visualization"
+msgstr "Visualização"
 
 msgid "Zoom Out"
 msgstr "Reduzir zoom"
@@ -1936,8 +1939,8 @@ msgstr "Ferramenta ativa:"
 msgid "Fast Shapes"
 msgstr "Formas rápidas"
 
-msgid "Shape Gallery…"
-msgstr "Galeria de formas…"
+msgid "Library"
+msgstr "Biblioteca"
 
 #. ===== ADD SELECTOR LASER/CNC =====
 #. 1. Crear el Frame (contenedor con borde y título)
@@ -1950,10 +1953,6 @@ msgstr "Laser 2D"
 
 msgid "CNC 3D"
 msgstr "CNC 3D"
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
-msgstr "Definições da ferramenta…"
 
 msgid "Stock Width"
 msgstr "Largura do bloco"
@@ -1984,9 +1983,6 @@ msgstr "Profundidade por passagem"
 
 msgid "Step Down"
 msgstr "Profundidade por passagem"
-
-msgid "Stock Settings…"
-msgstr "Definições do bloco…"
 
 msgid "Stock Settings"
 msgstr "Definições do bloco"
@@ -3145,3 +3141,6 @@ msgstr "Selecione exatamente um caminho para sombrear"
 
 msgid "Cannot create a shade: the path contour is not closed"
 msgstr "Não é possível criar a sombra: o contorno do caminho não está fechado"
+
+msgid "Keep original"
+msgstr "Manter original"

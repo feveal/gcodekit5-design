@@ -1401,11 +1401,14 @@ msgstr "Forzar Cursor"
 msgid "Snap to grid"
 msgstr "Ajustar a la Rejilla"
 
-msgid "Snap threshold"
-msgstr "Umbral de ajuste"
+msgid "Snap threshold in mm"
+msgstr "Umbral de ajuste en mm"
 
-msgid "View Controls"
-msgstr "Controles de visualización"
+msgid "Snap threshold in inches"
+msgstr "Umbral de ajuste en pulgadas"
+
+msgid "Visualization"
+msgstr "Visualización"
 
 msgid "Zoom Out"
 msgstr "Zoom -"
@@ -1943,8 +1946,8 @@ msgstr "Herramienta activa:"
 msgid "Fast Shapes"
 msgstr "Formas rápidas"
 
-msgid "Shape Gallery…"
-msgstr "Galería de formas…"
+msgid "Library"
+msgstr "Biblioteca"
 
 #. ===== ADD SELECTOR LASER/CNC =====
 #. 1. Crear el Frame (contenedor con borde y título)
@@ -1957,10 +1960,6 @@ msgstr "Láser 2D"
 
 msgid "CNC 3D"
 msgstr "CNC 3D"
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
-msgstr "Configuración de Herramientas…"
 
 msgid "Stock Width"
 msgstr "Ancho en bruto"
@@ -1991,9 +1990,6 @@ msgstr "Profundidad de pasada"
 
 msgid "Step Down"
 msgstr "Profundidad de pasada"
-
-msgid "Stock Settings…"
-msgstr "Configuración del material en bruto…"
 
 msgid "Stock Settings"
 msgstr "Configuración del material en bruto"
@@ -3154,3 +3150,6 @@ msgstr "Selecciona exactamente un path para sombrear"
 
 msgid "Cannot create a shade: the path contour is not closed"
 msgstr "No se puede crear la sombra: el contorno del path no está cerrado"
+
+msgid "Keep original"
+msgstr "Mantener original"

@@ -45,5 +45,7 @@ mod test_serialization_tool_offset_mode;
 mod test_shade_object;
 #[path = "test_shape_model_mirror_bounds.rs"]
 mod test_shape_model_mirror_bounds;
+#[path = "test_text_convert_to_path.rs"]
+mod test_text_convert_to_path;
 #[path = "test_undo_order_and_groups.rs"]
 mod test_undo_order_and_groups;

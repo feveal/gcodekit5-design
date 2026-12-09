@@ -161,6 +161,8 @@ pub struct ShapeData {
     pub tab_size: f64,
     #[serde(default)]
     pub offset: f64,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_original: bool,
     #[serde(default)]
     pub fillet: f64,
     #[serde(default)]
@@ -202,6 +204,10 @@ fn default_true() -> bool {
 
 fn is_true(value: &bool) -> bool {
     *value
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn default_scale() -> f64 {
@@ -685,6 +691,7 @@ impl DesignFile {
             depth: obj.pocket_depth,
             tab_size: 0.0,
             offset: obj.offset,
+            keep_original: obj.keep_original,
             fillet: obj.fillet,
             chamfer: obj.chamfer,
             lock_aspect_ratio: obj.lock_aspect_ratio,
@@ -974,6 +981,7 @@ impl DesignFile {
             pocket_strategy: data.pocket_strategy,
             raster_fill_ratio: data.raster_fill_ratio,
             offset: data.offset,
+            keep_original: data.keep_original,
             fillet: data.fillet,
             chamfer: data.chamfer,
             lock_aspect_ratio: data.lock_aspect_ratio,

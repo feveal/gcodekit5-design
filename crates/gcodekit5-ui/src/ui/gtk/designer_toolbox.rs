@@ -326,14 +326,15 @@ impl DesignerToolbox {
             .margin_end(5)
             .build();
 
-
         // 1. Botones Toggle para Laser 2D y CNC 3D (Columna 0)
         let laser_btn = gtk4::ToggleButton::new();
         laser_btn.add_css_class("designer-icon-button");
         let laser_label = t!("Laser 2D");
         laser_btn.set_tooltip_text(Some(&laser_label));
         laser_btn.update_property(&[gtk4::accessible::Property::Label(&laser_label)]);
-        laser_btn.set_child(Some(&settings_icon("/com/gcodekit5/icons/laser_machine.svg")));
+        laser_btn.set_child(Some(&settings_icon(
+            "/com/gcodekit5/icons/laser_machine.svg",
+        )));
 
         let cnc_btn = gtk4::ToggleButton::new();
         cnc_btn.add_css_class("designer-icon-button");

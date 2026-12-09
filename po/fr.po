@@ -1408,11 +1408,14 @@ msgstr "Magnétisme"
 msgid "Snap to grid"
 msgstr "Aimanter à la grille"
 
-msgid "Snap threshold"
-msgstr "Seuil de magnétisme"
+msgid "Snap threshold in mm"
+msgstr "Seuil de magnétisme en mm"
 
-msgid "View Controls"
-msgstr "Contrôles d'affichage"
+msgid "Snap threshold in inches"
+msgstr "Seuil de magnétisme en pouces"
+
+msgid "Visualization"
+msgstr "Affichage"
 
 msgid "Zoom Out"
 msgstr "Zoom arrière"
@@ -1950,8 +1953,8 @@ msgstr "Outil actif :"
 msgid "Fast Shapes"
 msgstr "Formes rapides"
 
-msgid "Shape Gallery…"
-msgstr "Galerie de formes…"
+msgid "Library"
+msgstr "Bibliothèque"
 
 #. ===== ADD SELECTOR LASER/CNC =====
 #. 1. Crear el Frame (contenedor con borde y título)
@@ -1964,10 +1967,6 @@ msgstr "Laser 2D"
 
 msgid "CNC 3D"
 msgstr "CNC 3D"
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
-msgstr "Paramètres de l'outil…"
 
 msgid "Stock Width"
 msgstr "Largeur du brut"
@@ -1998,9 +1997,6 @@ msgstr "Profondeur par passe"
 
 msgid "Step Down"
 msgstr "Profondeur de passe"
-
-msgid "Stock Settings…"
-msgstr "Paramètres du brut…"
 
 msgid "Stock Settings"
 msgstr "Paramètres du brut"
@@ -3160,3 +3156,6 @@ msgstr "Sélectionnez exactement un chemin à ombrer"
 
 msgid "Cannot create a shade: the path contour is not closed"
 msgstr "Impossible de créer l'ombre : le contour du chemin n'est pas fermé"
+
+msgid "Keep original"
+msgstr "Conserver l'original"

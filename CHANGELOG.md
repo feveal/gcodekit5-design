@@ -5,12 +5,16 @@
 - **Shade engraving (Laser 2D):** Shades are engraved as a scan-line fill spaced `25.4 / PPI` mm (254 PPI = 0.1 mm), horizontal or vertical, with one constant power. Holes are respected using the even-odd rule and are crossed with rapid moves, never burn moves. Boundary rotation is applied. Shades are ignored in CNC modes.
 - **Shade Engraving properties:** Feed rate, travel rate, power, PPI and scan direction, edited with undo support. Shades are saved and loaded with the design file.
 - **Translations:** New shade strings in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
+- **Designer offset "Keep original":** New check in Geometry Operations. When enabled and an offset is set, both the original shape and the offset shape are drawn and cut, so the canvas always matches the G-code. Disabled (default) keeps the previous behavior of showing only the offset shape. Undoable, saved with the design file, translated in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
 
 ### Changed
 - **Designer selection:** A click now selects the smallest object under the pointer (by bounding-box area; ties keep the topmost), so objects nested inside larger ones, such as the inner paths of a complex drawing, can be picked directly. Groups are still selected as a whole.
 - **Version:** The application is now version 1.0.1.
 
 ### Fixed
+- **Convert to Path on text:** Text now converts to its glyph outlines, the same contours used for G-code, instead of its bounding rectangle.
+- **Corner radius and offset:** Corner radius and chamfer are now applied before the offset, so both accumulate (previously the radius was lost after an offset). With "Keep original" the original keeps its radius and chamfer.
+- **Shade test:** `test_shade_gcode_line_count_and_power` now sets its power explicitly instead of relying on the default raster power.
 - **Boolean results and offset:** Paths created from boolean operations are now closed, so offsetting them no longer returns the shape unchanged and keeps holes (fixes `test_offset_keeps_holes_and_moves_them`).
 
 ## [1.0.0] - 2026-12-06

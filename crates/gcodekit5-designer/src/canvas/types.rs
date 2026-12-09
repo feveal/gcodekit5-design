@@ -77,6 +77,8 @@ pub struct DrawingObject {
     pub pocket_strategy: PocketStrategy,
     pub raster_fill_ratio: f64,
     pub offset: f64,
+    /// Keep the un-offset shape (drawn and cut) alongside the offset result.
+    pub keep_original: bool,
     pub fillet: f64,
     pub chamfer: f64,
     pub lock_aspect_ratio: bool,
@@ -102,16 +104,30 @@ impl DrawingObject {
         }
     }
 
-    pub fn get_effective_shape(&self) -> Shape {
-        let mut shape = self.shape.clone();
-        if self.offset != 0.0 {
-            shape = crate::ops::perform_offset(&shape, self.offset);
+    /// Returns the object without its offset (corner radius and chamfer kept) to draw and cut next to the offset result,
+    /// or `None` unless an offset is set and `keep_original` is enabled.
+    pub fn original_copy(&self) -> Option<DrawingObject> {
+        if !self.keep_original || self.offset.abs() < 1e-6 {
+            return None;
         }
+        let mut original = self.clone();
+        original.offset = 0.0;
+        original.keep_original = false;
+        Some(original)
+    }
+
+    pub fn get_effective_shape(&self) -> Shape {
+        // Corners are rounded/chamfered first and the offset is applied to that outline,
+        // so the corner treatment is kept (and grows or shrinks with the offset).
+        let mut shape = self.shape.clone();
         if self.fillet != 0.0 {
             shape = crate::ops::perform_fillet(&shape, self.fillet);
         }
         if self.chamfer != 0.0 {
             shape = crate::ops::perform_chamfer(&shape, self.chamfer);
+        }
+        if self.offset != 0.0 {
+            shape = crate::ops::perform_offset(&shape, self.offset);
         }
         shape
     }
@@ -176,6 +192,7 @@ impl DrawingObject {
             pocket_strategy: PocketStrategy::ContourParallel,
             raster_fill_ratio: 0.5,
             offset: 0.0,
+            keep_original: false,
             fillet: 0.0,
             chamfer: 0.0,
             lock_aspect_ratio: true, // lock default aspect ratio

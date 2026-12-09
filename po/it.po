@@ -1396,11 +1396,14 @@ msgstr "Aggancio"
 msgid "Snap to grid"
 msgstr "Aggancia alla griglia"
 
-msgid "Snap threshold"
-msgstr "Soglia di aggancio"
+msgid "Snap threshold in mm"
+msgstr "Soglia di aggancio in mm"
 
-msgid "View Controls"
-msgstr "Controlli vista"
+msgid "Snap threshold in inches"
+msgstr "Soglia di aggancio in pollici"
+
+msgid "Visualization"
+msgstr "Visualizzazione"
 
 msgid "Zoom Out"
 msgstr "Riduci"
@@ -1938,8 +1941,8 @@ msgstr "Strumento attivo:"
 msgid "Fast Shapes"
 msgstr "Forme rapide"
 
-msgid "Shape Gallery…"
-msgstr "Galleria forme…"
+msgid "Library"
+msgstr "Biblioteca"
 
 #. ===== ADD SELECTOR LASER/CNC =====
 #. 1. Crear el Frame (contenedor con borde y título)
@@ -1952,10 +1955,6 @@ msgstr "Laser 2D"
 
 msgid "CNC 3D"
 msgstr "CNC 3D"
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
-msgstr "Impostazioni utensile…"
 
 msgid "Stock Width"
 msgstr "Larghezza del grezzo"
@@ -1986,9 +1985,6 @@ msgstr "Profondità per passata"
 
 msgid "Step Down"
 msgstr "Profondità di passata"
-
-msgid "Stock Settings…"
-msgstr "Impostazioni del grezzo…"
 
 msgid "Stock Settings"
 msgstr "Impostazioni del grezzo"
@@ -3151,3 +3147,6 @@ msgstr "Seleziona esattamente un percorso da ombreggiare"
 
 msgid "Cannot create a shade: the path contour is not closed"
 msgstr "Impossibile creare l'ombra: il contorno del percorso non è chiuso"
+
+msgid "Keep original"
+msgstr "Mantieni originale"

@@ -1396,11 +1396,14 @@ msgstr "Fangen"
 msgid "Snap to grid"
 msgstr "Am Raster fangen"
 
-msgid "Snap threshold"
-msgstr "Fangschwelle"
+msgid "Snap threshold in mm"
+msgstr "Fangschwelle in mm"
 
-msgid "View Controls"
-msgstr "Ansichtssteuerung"
+msgid "Snap threshold in inches"
+msgstr "Fangschwelle in Zoll"
+
+msgid "Visualization"
+msgstr "Ansicht"
 
 msgid "Zoom Out"
 msgstr "Verkleinern"
@@ -1939,8 +1942,8 @@ msgstr "Aktives Werkzeug:"
 msgid "Fast Shapes"
 msgstr "Schnellformen"
 
-msgid "Shape Gallery…"
-msgstr "Formengalerie…"
+msgid "Library"
+msgstr "Bibliothek"
 
 #. ===== ADD SELECTOR LASER/CNC =====
 #. 1. Crear el Frame (contenedor con borde y título)
@@ -1953,10 +1956,6 @@ msgstr "Laser 2D"
 
 msgid "CNC 3D"
 msgstr "CNC 3D"
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
-msgstr "Werkzeugeinstellungen…"
 
 msgid "Stock Width"
 msgstr "Rohteilbreite"
@@ -1987,9 +1986,6 @@ msgstr "Tiefe pro Durchgang"
 
 msgid "Step Down"
 msgstr "Zustellung"
-
-msgid "Stock Settings…"
-msgstr "Rohteileinstellungen…"
 
 msgid "Stock Settings"
 msgstr "Rohteileinstellungen"
@@ -3150,3 +3146,6 @@ msgstr "Genau einen Pfad zum Schattieren auswählen"
 
 msgid "Cannot create a shade: the path contour is not closed"
 msgstr "Schattierung kann nicht erstellt werden: Die Pfadkontur ist nicht geschlossen"
+
+msgid "Keep original"
+msgstr "Original beibehalten"

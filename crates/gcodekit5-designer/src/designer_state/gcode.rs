@@ -237,326 +237,334 @@ impl DesignerState {
                 continue;
             };
 
-            // Shades engrave as a laser fill; they have no CNC toolpath.
-            if matches!(shape_obj.shape, crate::model::Shape::Shade(_))
-                && self.machine_mode() != MachineMode::Laser2D
-            {
-                continue;
-            }
+            // An offset with "keep original" cuts both the offset shape and the original.
+            let variants: Vec<crate::canvas::DrawingObject> = std::iter::once(shape_obj.clone())
+                .chain(shape_obj.original_copy())
+                .collect();
+            for shape_obj in &variants {
+                // Shades engrave as a laser fill; they have no CNC toolpath.
+                if matches!(shape_obj.shape, crate::model::Shape::Shade(_))
+                    && self.machine_mode() != MachineMode::Laser2D
+                {
+                    continue;
+                }
 
-            if !selected_ids.is_empty() && !selected_ids.contains(&shape_obj.id) {
-                continue; // Saltar si no está en la selección
-            }
+                if !selected_ids.is_empty() && !selected_ids.contains(&shape_obj.id) {
+                    continue; // Saltar si no está en la selección
+                }
 
-            let effective_shape_obj = if self.machine_mode() == MachineMode::Cnc3D {
-                self.build_effective_cnc_shape(shape_obj)
-            } else {
-                shape_obj.clone()
-            };
-
-            // ============================================================
-            // 1. Obtener parámetros láser EFECTIVOS (respetando use_global_laser)
-            // ============================================================
-            let effective_params = self.get_effective_laser_params(&effective_shape_obj);
-
-            // Aplicar override ANTES de generar toolpaths
-            if gcode_gen.is_laser_2d {
-                if let Some(params) = &effective_params {
-                    self.toolpath_generator.set_feed_rate(params.feed_rate);
-                    self.toolpath_generator
-                        .set_spindle_speed((params.power_percent * 10.0) as u32);
+                let effective_shape_obj = if self.machine_mode() == MachineMode::Cnc3D {
+                    self.build_effective_cnc_shape(shape_obj)
                 } else {
-                    // Restaurar valores globales
+                    shape_obj.clone()
+                };
+
+                // ============================================================
+                // 1. Obtener parámetros láser EFECTIVOS (respetando use_global_laser)
+                // ============================================================
+                let effective_params = self.get_effective_laser_params(&effective_shape_obj);
+
+                // Aplicar override ANTES de generar toolpaths
+                if gcode_gen.is_laser_2d {
+                    if let Some(params) = &effective_params {
+                        self.toolpath_generator.set_feed_rate(params.feed_rate);
+                        self.toolpath_generator
+                            .set_spindle_speed((params.power_percent * 10.0) as u32);
+                    } else {
+                        // Restaurar valores globales
+                        self.toolpath_generator
+                            .set_feed_rate(self.tool_settings.feed_rate);
+                        self.toolpath_generator
+                            .set_spindle_speed(self.tool_settings.spindle_speed);
+                    }
+                } else {
+                    // CNC: shapes using global values read feed/speed from the generator,
+                    // so make sure it reflects the current tool settings.
                     self.toolpath_generator
                         .set_feed_rate(self.tool_settings.feed_rate);
                     self.toolpath_generator
                         .set_spindle_speed(self.tool_settings.spindle_speed);
                 }
-            } else {
-                // CNC: shapes using global values read feed/speed from the generator,
-                // so make sure it reflects the current tool settings.
-                self.toolpath_generator
-                    .set_feed_rate(self.tool_settings.feed_rate);
-                self.toolpath_generator
-                    .set_spindle_speed(self.tool_settings.spindle_speed);
-            }
 
-            // ============================================================
-            // 2. Configurar otros parámetros
-            // ============================================================
-            let stock_top_z = self
-                .stock_material
-                .as_ref()
-                .map(|s| s.thickness as f64)
-                .unwrap_or(10.0);
+                // ============================================================
+                // 2. Configurar otros parámetros
+                // ============================================================
+                let stock_top_z = self
+                    .stock_material
+                    .as_ref()
+                    .map(|s| s.thickness as f64)
+                    .unwrap_or(10.0);
 
-            let effective_start_depth = if self.machine_mode() == MachineMode::Cnc3D {
-                self.effective_cnc_start_depth_from_shape(&effective_shape_obj)
-            } else {
-                effective_shape_obj.start_depth
-            };
-
-            let (toolpath_start_depth, toolpath_cut_depth) =
-                if self.machine_mode() == MachineMode::Cnc3D {
-                    // CNC workflow: always start passes from stock top and descend to
-                    // final object Z.
-                    let cut_depth_from_stock = (stock_top_z - effective_start_depth).max(0.0);
-                    (stock_top_z, cut_depth_from_stock)
+                let effective_start_depth = if self.machine_mode() == MachineMode::Cnc3D {
+                    self.effective_cnc_start_depth_from_shape(&effective_shape_obj)
                 } else {
-                    (effective_start_depth, 0.0)
+                    effective_shape_obj.start_depth
                 };
 
-            self.toolpath_generator
-                .set_pocket_strategy(effective_shape_obj.pocket_strategy);
-            self.toolpath_generator
-                .set_start_depth(toolpath_start_depth);
-            self.toolpath_generator.set_cut_depth(toolpath_cut_depth);
-            self.toolpath_generator
-                .set_step_in(effective_shape_obj.step_in as f64);
-            self.toolpath_generator
-                .set_ramp_angle(effective_shape_obj.ramp_angle as f64);
-            self.toolpath_generator
-                .set_raster_fill_ratio(effective_shape_obj.raster_fill_ratio);
-
-            // 1. Shape with the geometry offset (entry) already applied.
-            let base_shape = effective_shape_obj.get_effective_shape();
-
-            // 2. Shape with tool offset (Center/Internal/External)
-            let mut effective_shape = {
-                let tool_radius = self.tool_settings.tool_diameter / 2.0;
-                let mode = effective_shape_obj.tool_offset_mode;
-                match crate::ops::tool_offset_distance(mode, tool_radius) {
-                    Some(d) => crate::ops::perform_offset(&base_shape, d),
-                    None => base_shape,
-                }
-            };
-
-            // Keep shape-embedded laser params in sync with the effective
-            // per-object/global choice so 2D toolpath generation cannot drift.
-            if gcode_gen.is_laser_2d
-                && let Some(params) = effective_params
-            {
-                Self::apply_laser_params_to_shape(&mut effective_shape, params);
-            }
-
-            // ============================================================
-            // 3. Generar toolpaths
-            // ============================================================
-            let (toolpaths, pocket_fallback_to_profile) = match &effective_shape {
-                crate::model::Shape::Rectangle(rect) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        (
-                            self.toolpath_generator.generate_rectangle_pocket(
-                                rect,
-                                effective_shape_obj.effective_pocket_depth(),
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
+                let (toolpath_start_depth, toolpath_cut_depth) =
+                    if self.machine_mode() == MachineMode::Cnc3D {
+                        // CNC workflow: always start passes from stock top and descend to
+                        // final object Z.
+                        let cut_depth_from_stock = (stock_top_z - effective_start_depth).max(0.0);
+                        (stock_top_z, cut_depth_from_stock)
                     } else {
-                        (
-                            self.toolpath_generator.generate_rectangle_contour(
-                                rect,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                        (effective_start_depth, 0.0)
+                    };
+
+                self.toolpath_generator
+                    .set_pocket_strategy(effective_shape_obj.pocket_strategy);
+                self.toolpath_generator
+                    .set_start_depth(toolpath_start_depth);
+                self.toolpath_generator.set_cut_depth(toolpath_cut_depth);
+                self.toolpath_generator
+                    .set_step_in(effective_shape_obj.step_in as f64);
+                self.toolpath_generator
+                    .set_ramp_angle(effective_shape_obj.ramp_angle as f64);
+                self.toolpath_generator
+                    .set_raster_fill_ratio(effective_shape_obj.raster_fill_ratio);
+
+                // 1. Shape with the geometry offset (entry) already applied.
+                let base_shape = effective_shape_obj.get_effective_shape();
+
+                // 2. Shape with tool offset (Center/Internal/External)
+                let mut effective_shape = {
+                    let tool_radius = self.tool_settings.tool_diameter / 2.0;
+                    let mode = effective_shape_obj.tool_offset_mode;
+                    match crate::ops::tool_offset_distance(mode, tool_radius) {
+                        Some(d) => crate::ops::perform_offset(&base_shape, d),
+                        None => base_shape,
                     }
+                };
+
+                // Keep shape-embedded laser params in sync with the effective
+                // per-object/global choice so 2D toolpath generation cannot drift.
+                if gcode_gen.is_laser_2d
+                    && let Some(params) = effective_params
+                {
+                    Self::apply_laser_params_to_shape(&mut effective_shape, params);
                 }
 
-                crate::model::Shape::Circle(circle) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_circle_pocket(
-                                circle,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_circle_contour(
-                                circle,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                // ============================================================
+                // 3. Generar toolpaths
+                // ============================================================
+                let (toolpaths, pocket_fallback_to_profile) = match &effective_shape {
+                    crate::model::Shape::Rectangle(rect) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            (
+                                self.toolpath_generator.generate_rectangle_pocket(
+                                    rect,
+                                    effective_shape_obj.effective_pocket_depth(),
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_rectangle_contour(
+                                    rect,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
                     }
-                }
 
-                crate::model::Shape::Line(line) => (
-                    self.toolpath_generator
-                        .generate_line_contour(line, effective_shape_obj.step_down as f64),
-                    false,
-                ),
-
-                crate::model::Shape::Ellipse(ellipse) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_ellipse_pocket(
-                                ellipse,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_ellipse_contour(
-                                ellipse,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                    crate::model::Shape::Circle(circle) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_circle_pocket(
+                                    circle,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_circle_contour(
+                                    circle,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
                     }
-                }
 
-                crate::model::Shape::Path(path_shape) => {
-                    // Path rotation is a render-time rotation about the path bounds
-                    // centre; the toolpath generator applies it for both contour and
-                    // pocket, so it must not be baked into the geometry here as well.
-                    let rotated_path = path_shape;
+                    crate::model::Shape::Line(line) => (
+                        self.toolpath_generator
+                            .generate_line_contour(line, effective_shape_obj.step_down as f64),
+                        false,
+                    ),
 
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_path_pocket(
-                                rotated_path,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_path_contour(
-                                rotated_path,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                    crate::model::Shape::Ellipse(ellipse) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_ellipse_pocket(
+                                    ellipse,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_ellipse_contour(
+                                    ellipse,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
                     }
-                }
 
-                crate::model::Shape::Text(text) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket = self.toolpath_generator.generate_text_pocket_toolpath(
-                            text,
-                            effective_shape_obj.step_down as f64,
-                        );
+                    crate::model::Shape::Path(path_shape) => {
+                        // Path rotation is a render-time rotation about the path bounds
+                        // centre; the toolpath generator applies it for both contour and
+                        // pocket, so it must not be baked into the geometry here as well.
+                        let rotated_path = path_shape;
 
-                        let pocket_len: f64 = pocket.iter().map(|tp| tp.total_length()).sum();
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_path_pocket(
+                                    rotated_path,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_path_contour(
+                                    rotated_path,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
+                    }
 
-                        if pocket_len <= 1e-9 {
+                    crate::model::Shape::Text(text) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket = self.toolpath_generator.generate_text_pocket_toolpath(
+                                text,
+                                effective_shape_obj.step_down as f64,
+                            );
+
+                            let pocket_len: f64 = pocket.iter().map(|tp| tp.total_length()).sum();
+
+                            if pocket_len <= 1e-9 {
+                                (
+                                    self.toolpath_generator.generate_text_toolpath(
+                                        text,
+                                        effective_shape_obj.step_down as f64,
+                                    ),
+                                    true,
+                                )
+                            } else {
+                                (pocket, false)
+                            }
+                        } else {
                             (
                                 self.toolpath_generator.generate_text_toolpath(
                                     text,
                                     effective_shape_obj.step_down as f64,
                                 ),
-                                true,
+                                false,
+                            )
+                        }
+                    }
+
+                    crate::model::Shape::Triangle(triangle) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_triangle_pocket(
+                                    triangle,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
                             )
                         } else {
-                            (pocket, false)
+                            (
+                                self.toolpath_generator.generate_triangle_contour(
+                                    triangle,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
                         }
-                    } else {
-                        (
-                            self.toolpath_generator
-                                .generate_text_toolpath(text, effective_shape_obj.step_down as f64),
-                            false,
-                        )
                     }
-                }
 
-                crate::model::Shape::Triangle(triangle) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_triangle_pocket(
-                                triangle,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_triangle_contour(
-                                triangle,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                    crate::model::Shape::Polygon(polygon) => {
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_polygon_pocket(
+                                    polygon,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_polygon_contour(
+                                    polygon,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
                     }
-                }
 
-                crate::model::Shape::Polygon(polygon) => {
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_polygon_pocket(
-                                polygon,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_polygon_contour(
-                                polygon,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                    crate::model::Shape::RasterImage(_) | crate::model::Shape::Shade(_) => {
+                        // Raster images and shades are engraved by their own G-code emitters.
+                        (Vec::new(), false)
                     }
-                }
 
-                crate::model::Shape::RasterImage(_) | crate::model::Shape::Shade(_) => {
-                    // Raster images and shades are engraved by their own G-code emitters.
-                    (Vec::new(), false)
-                }
+                    _ => {
+                        // Fallback genérico para cualquier otra forma
+                        let path = effective_shape.render();
+                        let design_path = crate::PathShape::from_lyon_path(&path);
 
-                _ => {
-                    // Fallback genérico para cualquier otra forma
-                    let path = effective_shape.render();
-                    let design_path = crate::PathShape::from_lyon_path(&path);
-
-                    if effective_shape_obj.operation_type == OperationType::Pocket {
-                        let pocket_depth = effective_shape_obj.effective_pocket_depth();
-                        (
-                            self.toolpath_generator.generate_path_pocket(
-                                &design_path,
-                                pocket_depth,
-                                effective_shape_obj.step_down as f64,
-                                effective_shape_obj.step_in as f64,
-                            ),
-                            false,
-                        )
-                    } else {
-                        (
-                            self.toolpath_generator.generate_path_contour(
-                                &design_path,
-                                effective_shape_obj.step_down as f64,
-                            ),
-                            false,
-                        )
+                        if effective_shape_obj.operation_type == OperationType::Pocket {
+                            let pocket_depth = effective_shape_obj.effective_pocket_depth();
+                            (
+                                self.toolpath_generator.generate_path_pocket(
+                                    &design_path,
+                                    pocket_depth,
+                                    effective_shape_obj.step_down as f64,
+                                    effective_shape_obj.step_in as f64,
+                                ),
+                                false,
+                            )
+                        } else {
+                            (
+                                self.toolpath_generator.generate_path_contour(
+                                    &design_path,
+                                    effective_shape_obj.step_down as f64,
+                                ),
+                                false,
+                            )
+                        }
                     }
-                }
-            };
+                };
 
-            // ============================================================
-            // 4. Guardar el resultado
-            // ============================================================
-            shape_toolpaths.push((effective_shape_obj, toolpaths, pocket_fallback_to_profile));
+                // ============================================================
+                // 4. Guardar el resultado
+                // ============================================================
+                shape_toolpaths.push((effective_shape_obj, toolpaths, pocket_fallback_to_profile));
+            }
         }
 
         shape_toolpaths

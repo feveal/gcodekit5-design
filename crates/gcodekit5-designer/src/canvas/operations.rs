@@ -186,6 +186,7 @@ impl Canvas {
                 pocket_strategy: obj.pocket_strategy,
                 raster_fill_ratio: obj.raster_fill_ratio,
                 offset: obj.offset,
+                keep_original: obj.keep_original,
                 fillet: obj.fillet,
                 chamfer: obj.chamfer,
                 lock_aspect_ratio: obj.lock_aspect_ratio,

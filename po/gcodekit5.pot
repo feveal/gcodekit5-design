@@ -1352,10 +1352,13 @@ msgstr ""
 msgid "Snap to grid"
 msgstr ""
 
-msgid "Snap threshold"
+msgid "Snap threshold in mm"
 msgstr ""
 
-msgid "View Controls"
+msgid "Snap threshold in inches"
+msgstr ""
+
+msgid "Visualization"
 msgstr ""
 
 msgid "Zoom Out"
@@ -1887,7 +1890,7 @@ msgstr ""
 msgid "Fast Shapes"
 msgstr ""
 
-msgid "Shape Gallery…"
+msgid "Library"
 msgstr ""
 
 #. ===== ADD SELECTOR LASER/CNC =====
@@ -1900,10 +1903,6 @@ msgid "Laser 2D"
 msgstr ""
 
 msgid "CNC 3D"
-msgstr ""
-
-#. Tool Settings popup button
-msgid "Tool Settings…"
 msgstr ""
 
 msgid "Stock Width"
@@ -1934,9 +1933,6 @@ msgid "Depth per pass"
 msgstr ""
 
 msgid "Step Down"
-msgstr ""
-
-msgid "Stock Settings…"
 msgstr ""
 
 msgid "Stock Settings"
@@ -3068,4 +3064,7 @@ msgid "Select exactly one path to shade"
 msgstr ""
 
 msgid "Cannot create a shade: the path contour is not closed"
+msgstr ""
+
+msgid "Keep original"
 msgstr ""

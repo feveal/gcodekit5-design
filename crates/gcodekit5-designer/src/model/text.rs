@@ -109,6 +109,117 @@ impl DesignText {
     }
 }
 
+/// Collects rusttype glyph outlines into a lyon path in canvas coordinates (Y-up).
+struct GlyphPathBuilder {
+    builder: lyon::path::path::Builder,
+    offset_x: f32,
+    baseline_y: f32,
+    open: bool,
+}
+
+impl GlyphPathBuilder {
+    fn map(&self, x: f32, y: f32) -> lyon::math::Point {
+        point(self.offset_x + x, self.baseline_y - y)
+    }
+
+    fn end_open(&mut self, close: bool) {
+        if self.open {
+            self.builder.end(close);
+            self.open = false;
+        }
+    }
+}
+
+impl rusttype::OutlineBuilder for GlyphPathBuilder {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.end_open(false);
+        self.builder.begin(self.map(x, y));
+        self.open = true;
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.builder.line_to(self.map(x, y));
+    }
+
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.builder
+            .quadratic_bezier_to(self.map(x1, y1), self.map(x, y));
+    }
+
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.builder
+            .cubic_bezier_to(self.map(x1, y1), self.map(x2, y2), self.map(x, y));
+    }
+
+    fn close(&mut self) {
+        self.end_open(true);
+    }
+}
+
+impl DesignText {
+    /// Returns the glyph contours of the text as a lyon path, using the same layout
+    /// as toolpath generation (left/bottom of the bounds, baseline offset by the line
+    /// gap, kerning, multi-line) and applying the shape rotation about the bounds centre.
+    pub fn outline_path(&self) -> Path {
+        let font = font_manager::get_font_for(&self.font_family, self.bold, self.italic);
+        let scale = Scale::uniform(self.font_size as f32);
+        let v_metrics = font.v_metrics(scale);
+        let line_height = v_metrics.ascent - v_metrics.descent - v_metrics.line_gap;
+
+        let (left, bottom, right, top) = self.calculate_bounds();
+        let mut baseline_y = bottom as f32 + v_metrics.line_gap;
+        let mut caret_x = left as f32;
+        let mut prev = None;
+
+        let mut glyph_builder = GlyphPathBuilder {
+            builder: Path::builder(),
+            offset_x: 0.0,
+            baseline_y: 0.0,
+            open: false,
+        };
+
+        for ch in self.text.chars() {
+            if ch == '\n' {
+                caret_x = left as f32;
+                baseline_y -= line_height;
+                prev = None;
+                continue;
+            }
+
+            let base = font.glyph(ch);
+            let base_id = base.id();
+            if let Some(prev_id) = prev {
+                caret_x += font.pair_kerning(scale, prev_id, base_id);
+            }
+            let scaled = base.scaled(scale);
+            let advance = scaled.h_metrics().advance_width;
+
+            if ch != ' ' {
+                glyph_builder.offset_x = caret_x;
+                glyph_builder.baseline_y = baseline_y;
+                scaled.build_outline(&mut glyph_builder);
+                glyph_builder.end_open(true);
+            }
+
+            caret_x += advance;
+            prev = Some(base_id);
+        }
+
+        let path = glyph_builder.builder.build();
+        if self.rotation.abs() > 1e-6 {
+            let cx = ((left + right) / 2.0) as f32;
+            let cy = ((bottom + top) / 2.0) as f32;
+            let transform = Transform::translation(-cx, -cy)
+                .then_rotate(lyon::math::Angle::radians(
+                    (-self.rotation).to_radians() as f32
+                ))
+                .then_translate(lyon::math::vector(cx, cy));
+            return path.transformed(&transform);
+        }
+        path
+    }
+}
+
 impl DesignerShape for DesignText {
     fn render(&self) -> Path {
         let (x1, y1, x2, y2) = self.calculate_bounds();

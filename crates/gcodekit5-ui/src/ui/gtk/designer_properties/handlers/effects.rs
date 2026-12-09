@@ -7,7 +7,7 @@ use gcodekit5_designer::canvas::DrawingObject;
 use gcodekit5_designer::designer_state::DesignerState;
 use gcodekit5_designer::model::Shape;
 use gtk4::prelude::*;
-use gtk4::{Entry, EventControllerFocus};
+use gtk4::{CheckButton, Entry, EventControllerFocus};
 use std::rc::Rc;
 
 /// Smallest difference (mm) that counts as a real edit, given that values are shown
@@ -54,6 +54,26 @@ pub fn setup_offset_handler(
             apply: DesignerState::set_offset_selected,
         },
     );
+}
+
+/// Setup the "Keep original" check: toggling it applies to the selected shapes.
+pub fn setup_keep_original_handler(
+    check: &CheckButton,
+    state: Shared<DesignerState>,
+    redraw_callback: SharedOption<Rc<dyn Fn()>>,
+    updating: Shared<bool>,
+) {
+    check.connect_toggled(move |check| {
+        if *updating.borrow() {
+            return;
+        }
+        state
+            .borrow_mut()
+            .set_keep_original_selected(check.is_active());
+        if let Some(ref cb) = *redraw_callback.borrow() {
+            cb();
+        }
+    });
 }
 
 /// Setup chamfer entry handler with preview

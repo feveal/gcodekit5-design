@@ -403,6 +403,14 @@ impl PropertiesPanel {
                 .set_text(&units::format_length(offset as f32, system));
             self.chamfer_entry
                 .set_text(&units::format_length(chamfer as f32, system));
+            let keep_original = self
+                .state
+                .borrow()
+                .canvas
+                .shapes()
+                .filter(|s| s.selected)
+                .all(|s| s.keep_original);
+            self.keep_original_check.set_active(keep_original);
 
             let is_pocket = op_type == OperationType::Pocket;
             self.strategy_combo

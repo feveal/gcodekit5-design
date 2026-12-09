@@ -491,7 +491,7 @@ impl PropertiesPanel {
         )
     }
 
-    pub(crate) fn build_geometry_ops_section() -> (Frame, Entry, Entry, Label, Label) {
+    pub(crate) fn build_geometry_ops_section() -> (Frame, Entry, CheckButton, Entry, Label, Label) {
         let frame = Self::create_section(&t!("Geometry Operations"));
         let grid = gtk4::Grid::builder()
             .row_spacing(8)
@@ -508,6 +508,8 @@ impl PropertiesPanel {
         offset_entry.set_text("1.0");
         let offset_unit_label = Label::new(Some("mm"));
 
+        let keep_original_check = CheckButton::with_label(&t!("Keep original"));
+
         let chamfer_label = Label::new(Some(&t!("Chamfer:")));
         chamfer_label.set_halign(gtk4::Align::Start);
         let chamfer_entry = Entry::new();
@@ -517,14 +519,16 @@ impl PropertiesPanel {
         grid.attach(&offset_label, 0, 0, 1, 1);
         grid.attach(&offset_entry, 1, 0, 1, 1);
         grid.attach(&offset_unit_label, 2, 0, 1, 1);
-        grid.attach(&chamfer_label, 0, 1, 1, 1);
-        grid.attach(&chamfer_entry, 1, 1, 1, 1);
-        grid.attach(&chamfer_unit_label, 2, 1, 1, 1);
+        grid.attach(&keep_original_check, 0, 1, 3, 1);
+        grid.attach(&chamfer_label, 0, 2, 1, 1);
+        grid.attach(&chamfer_entry, 1, 2, 1, 1);
+        grid.attach(&chamfer_unit_label, 2, 2, 1, 1);
 
         frame.set_child(Some(&grid));
         (
             frame,
             offset_entry,
+            keep_original_check,
             chamfer_entry,
             offset_unit_label,
             chamfer_unit_label,

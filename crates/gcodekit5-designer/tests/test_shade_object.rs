@@ -94,7 +94,7 @@ fn count_lines(gcode: &str, prefix: &str) -> usize {
 #[test]
 fn test_shade_gcode_line_count_and_power() {
     // 10 mm square at 254 PPI (0.1 mm) -> 100 scan lines, power 20% -> S200.
-    let gcode = shade_gcode("M 0 0 L 10 0 L 10 10 L 0 10 Z", |_| {});
+    let gcode = shade_gcode("M 0 0 L 10 0 L 10 10 L 0 10 Z", |s| s.power_percent = 20.0);
     assert_eq!(count_lines(&gcode, "G1 X"), 100, "{gcode}");
     assert!(gcode.contains("S200"), "{gcode}");
 }
