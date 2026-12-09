@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="24"
+   height="24"
+   viewBox="0 0 24 24.000002"
+   version="1.1"
+   id="svg1"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <rect
+     style="fill:#b3b3b3;fill-rule:evenodd;stroke:#666666;stroke-width:0.968167;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+     id="rect3"
+     width="23.031834"
+     height="23.031834"
+     x="0.4840835"
+     y="0.4840835"
+     ry="3.2524526" />
+  <path
+     d="M 11.930592,21.832827 V 2.0335553"
+     stroke="#292d32"
+     stroke-width="1.57752"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="path4"
+     style="stroke:#ff0000" />
+  <rect
+     style="opacity:1;fill:#de8787;fill-rule:evenodd;stroke:#333333;stroke-width:1.25035;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+     id="rect1"
+     width="16.626968"
+     height="3.7931089"
+     x="3.6865158"
+     y="4.0623341"
+     ry="1.0334136" />
+  <rect
+     style="fill:#de8787;fill-rule:evenodd;stroke:#333333;stroke-width:1.02858;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:none"
+     id="rect1-2"
+     width="10.512031"
+     height="4.06001"
+     x="6.7439847"
+     y="16.299376"
+     ry="1.1061296" />
+  <ellipse
+     style="font-variation-settings:normal;opacity:1;fill:#de8787;fill-opacity:1;fill-rule:evenodd;stroke:#333333;stroke-width:1.4207;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;stop-color:#000000;stop-opacity:1"
+     id="path2"
+     cx="12"
+     cy="12.132852"
+     rx="2.1478314"
+     ry="1.9898489" />
+</svg>

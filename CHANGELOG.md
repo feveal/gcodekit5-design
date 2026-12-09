@@ -7,7 +7,13 @@
 - **Translations:** New shade strings in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
 - **Designer offset "Keep original":** New check in Geometry Operations. When enabled and an offset is set, both the original shape and the offset shape are drawn and cut, so the canvas always matches the G-code. Disabled (default) keeps the previous behavior of showing only the offset shape. Undoable, saved with the design file, translated in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
 
+- **Designer operations bar:** New icon bar at the top left of the Designer canvas with Union, Difference and Intersection (enabled with 2+ selected shapes), Mirror Horizontal and Mirror Vertical (1+ selected), and Align Left/Right/Top/Bottom, Center Vertically and Center Horizontally (2+ selected). Translated in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
+
+- **Modifications added to the Designer help**
+
 ### Changed
+- **Designer context menu:** The boolean, mirror and Align entries moved to the new operations bar, so the menu is shorter and nearly identical for one or several selected objects. Unused `Align ▸` and `Align Center X/Y` strings removed from the catalogs.
+- **Mirror naming:** "Mirror on X" / "Mirror on Y" renamed to "Mirror Horizontal" / "Mirror Vertical" to match what they do (and Inkscape's wording).
 - **Designer selection:** A click now selects the smallest object under the pointer (by bounding-box area; ties keep the topmost), so objects nested inside larger ones, such as the inner paths of a complex drawing, can be picked directly. Groups are still selected as a whole.
 - **Version:** The application is now version 1.0.1.
 

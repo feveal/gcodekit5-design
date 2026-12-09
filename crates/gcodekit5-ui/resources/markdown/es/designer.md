@@ -121,6 +121,19 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
   <img src="../../help_images/cam2" width="600"><
 
   <img src="../../help_images/cam3" width="300">
+
+---
+  
+## Operaciones Booleanas, Simetrias y Alineación
+
+<img src="../../help_images/operations" width="500">
+
+- **Estos iconos se habilitan o deshabilitan según la selección**
+
+- Cuando se seleccionan varios objetos se pueden realizar operaciones Booleanas como Union, Diferencia e Intersección entre figuras.
+- Las operaciones de Simetria se pueden realizar tanto de un objeto como varios, en Vertical y Horizontal.
+- Varios objetos se pueden alinear por la derecha, izquierda, arriba, abajo y centrar Verticalmente y horizontalmente.
+
   
 ## Menú contextual
 
@@ -130,8 +143,6 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 - Cortar
 - Copiar
 - Borrar
-- Simetria en X
-- Simetria en Y
 - Matriz
 - Rotar
   ### Si es un Trazado  
@@ -140,10 +151,7 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 - Convertir en rectángulo
 
 ### Seleccionando dos objetos (ademas de las anteriores) -->>
-- Union
-- Diferencia
-- Interferencia
-- Alinear
+
 - Convertir a Path (Trazado)
 
 ### Dividir un Path

@@ -1493,16 +1493,19 @@ msgstr ""
 msgid "The selected path was not selected correctly. Please try again."
 msgstr ""
 
-msgid "Mirror on X"
+msgid "Mirror Horizontal"
 msgstr ""
 
-msgid "Mirror on Y"
+msgid "Mirror Vertical"
+msgstr ""
+
+msgid "Center Vertically"
+msgstr ""
+
+msgid "Center Horizontally"
 msgstr ""
 
 msgid "Array..."
-msgstr ""
-
-msgid "Align ▸"
 msgstr ""
 
 msgid "Align Left"
@@ -1515,12 +1518,6 @@ msgid "Align Top"
 msgstr ""
 
 msgid "Align Bottom"
-msgstr ""
-
-msgid "Align Center X"
-msgstr ""
-
-msgid "Align Center Y"
 msgstr ""
 
 msgid "Add Text"

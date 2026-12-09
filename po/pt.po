@@ -1536,17 +1536,20 @@ msgstr "Selecione um vértice no caminho selecionado"
 msgid "The selected path was not selected correctly. Please try again."
 msgstr "O caminho não foi dividido corretamente nesse vértice. Tente novamente."
 
-msgid "Mirror on X"
-msgstr "Espelhar em X"
+msgid "Mirror Horizontal"
+msgstr "Espelhar horizontalmente"
 
-msgid "Mirror on Y"
-msgstr "Espelhar em Y"
+msgid "Mirror Vertical"
+msgstr "Espelhar verticalmente"
+
+msgid "Center Vertically"
+msgstr "Centrar verticalmente"
+
+msgid "Center Horizontally"
+msgstr "Centrar horizontalmente"
 
 msgid "Array..."
 msgstr "Matriz..."
-
-msgid "Align ▸"
-msgstr "Alinhar ▸"
 
 msgid "Align Left"
 msgstr "Alinhar à esquerda"
@@ -1559,12 +1562,6 @@ msgstr "Alinhar acima"
 
 msgid "Align Bottom"
 msgstr "Alinhar abaixo"
-
-msgid "Align Center X"
-msgstr "Centrar em X"
-
-msgid "Align Center Y"
-msgstr "Centrar em Y"
 
 msgid "Add Text"
 msgstr "Adicionar texto"

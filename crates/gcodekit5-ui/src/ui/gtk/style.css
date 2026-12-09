@@ -510,6 +510,13 @@ listbox.compact-list row .position-entry {
 }
 
 /* Search Panel Compact (floating OSD) */
+.visualizer-osd.boolean-bar button {
+    min-width: 0;
+    min-height: 0;
+    padding: 1px;
+    margin: 0;
+}
+
 .visualizer-osd entry {
     min-height: 24px;
     padding: 1px 4px;

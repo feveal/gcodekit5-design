@@ -327,8 +327,8 @@ impl DesignerView {
         floating_box.add_css_class("visualizer-osd");
         floating_box.set_halign(gtk4::Align::End);
         floating_box.set_valign(gtk4::Align::Start);
-        floating_box.set_margin_top(10);
-        floating_box.set_margin_end(20);
+        floating_box.set_margin_top(5);
+        floating_box.set_margin_end(10);
 
         let float_zoom_out = gtk4::Button::builder()
             .icon_name("zoom-out-symbolic")

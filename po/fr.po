@@ -1549,17 +1549,20 @@ msgstr "Sélectionnez un sommet sur le tracé sélectionné"
 msgid "The selected path was not selected correctly. Please try again."
 msgstr "Le tracé n’a pas été correctement sélectionné. Veuillez réessayer."
 
-msgid "Mirror on X"
-msgstr "Miroir sur X"
+msgid "Mirror Horizontal"
+msgstr "Miroir horizontal"
 
-msgid "Mirror on Y"
-msgstr "Miroir sur Y"
+msgid "Mirror Vertical"
+msgstr "Miroir vertical"
+
+msgid "Center Vertically"
+msgstr "Centrer verticalement"
+
+msgid "Center Horizontally"
+msgstr "Centrer horizontalement"
 
 msgid "Array..."
 msgstr "Réseau..."
-
-msgid "Align ▸"
-msgstr "Aligner ▸"
 
 msgid "Align Left"
 msgstr "Aligner à gauche"
@@ -1572,12 +1575,6 @@ msgstr "Aligner en haut"
 
 msgid "Align Bottom"
 msgstr "Aligner en bas"
-
-msgid "Align Center X"
-msgstr "Centrer en X"
-
-msgid "Align Center Y"
-msgstr "Centrer en Y"
 
 msgid "Add Text"
 msgstr "Ajouter du texte"

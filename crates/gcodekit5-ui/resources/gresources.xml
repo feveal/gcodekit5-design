@@ -27,6 +27,17 @@
     <file compressed="true" alias="stock_mat.svg">icons/stock_mat.svg</file>
     <file compressed="true" alias="laser_machine.svg">icons/laser_machine.svg</file>
     <file compressed="true" alias="cnc_machine.svg">icons/cnc_machine.svg</file>
+    <file compressed="true" alias="union.svg">icons/union.svg</file>
+    <file compressed="true" alias="difference.svg">icons/difference.svg</file>
+    <file compressed="true" alias="interference.svg">icons/interference.svg</file>
+    <file compressed="true" alias="mirrorH.svg">icons/mirrorH.svg</file>
+    <file compressed="true" alias="mirrorV.svg">icons/mirrorV.svg</file>
+    <file compressed="true" alias="align_l.svg">icons/align_l.svg</file>
+    <file compressed="true" alias="align_r.svg">icons/align_r.svg</file>
+    <file compressed="true" alias="align_t.svg">icons/align_t.svg</file>
+    <file compressed="true" alias="align_b.svg">icons/align_b.svg</file>
+    <file compressed="true" alias="centerV.svg">icons/centerV.svg</file>
+    <file compressed="true" alias="centerH.svg">icons/centerH.svg</file>
   </gresource>
   <gresource prefix="/com/gcodekit5/images">
     <file compressed="true" alias="gcodekit5.png">images/gcodekit5.png</file>
@@ -106,5 +117,6 @@
     <file compressed="true" alias="help_images/tools.png">help_images/tools.png</file>
     <file compressed="true" alias="help_images/text_to_path.png">help_images/text_to_path.png</file>
     <file compressed="true" alias="help_images/offset.png">help_images/offset.png</file>
+    <file compressed="true" alias="help_images/operations.png">help_images/operations.png</file>
   </gresource>
 </gresources>

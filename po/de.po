@@ -1538,17 +1538,20 @@ msgstr "Wählen Sie einen Scheitelpunkt des ausgewählten Pfads"
 msgid "The selected path was not selected correctly. Please try again."
 msgstr "Der Pfad konnte an diesem Scheitelpunkt nicht geteilt werden. Bitte versuchen Sie es erneut."
 
-msgid "Mirror on X"
-msgstr "An X spiegeln"
+msgid "Mirror Horizontal"
+msgstr "Horizontal spiegeln"
 
-msgid "Mirror on Y"
-msgstr "An Y spiegeln"
+msgid "Mirror Vertical"
+msgstr "Vertikal spiegeln"
+
+msgid "Center Vertically"
+msgstr "Vertikal zentrieren"
+
+msgid "Center Horizontally"
+msgstr "Horizontal zentrieren"
 
 msgid "Array..."
 msgstr "Anordnung..."
-
-msgid "Align ▸"
-msgstr "Ausrichten ▸"
 
 msgid "Align Left"
 msgstr "Links ausrichten"
@@ -1561,12 +1564,6 @@ msgstr "Oben ausrichten"
 
 msgid "Align Bottom"
 msgstr "Unten ausrichten"
-
-msgid "Align Center X"
-msgstr "Horizontal zentrieren"
-
-msgid "Align Center Y"
-msgstr "Vertikal zentrieren"
 
 msgid "Add Text"
 msgstr "Text hinzufügen"

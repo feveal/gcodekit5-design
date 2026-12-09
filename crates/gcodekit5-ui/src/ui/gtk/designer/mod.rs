@@ -212,6 +212,134 @@ impl DesignerView {
         let (status_box, status_label_osd, units_badge) = Self::create_status_panel();
         overlay.add_overlay(&status_box);
 
+        // Boolean and mirror operations bar (top left); each button is enabled
+        // according to the minimum number of selected shapes it needs
+        let boolean_bar = Box::new(Orientation::Horizontal, 0);
+        boolean_bar.add_css_class("visualizer-osd");
+        boolean_bar.add_css_class("boolean-bar");
+        boolean_bar.set_halign(gtk4::Align::Start);
+        boolean_bar.set_valign(gtk4::Align::Start);
+        boolean_bar.set_margin_top(5);
+        boolean_bar.set_margin_start(5);
+        type BarAction = fn(&DesignerCanvas);
+        let bar_groups: [Vec<(&str, String, BarAction, usize)>; 3] = [
+            vec![
+                (
+                    "union.svg",
+                    t!("Union").to_string(),
+                    DesignerCanvas::boolean_union,
+                    2,
+                ),
+                (
+                    "difference.svg",
+                    t!("Diff").to_string(),
+                    DesignerCanvas::boolean_difference,
+                    2,
+                ),
+                (
+                    "interference.svg",
+                    t!("Inter").to_string(),
+                    DesignerCanvas::boolean_intersection,
+                    2,
+                ),
+            ],
+            vec![
+                (
+                    "mirrorH.svg",
+                    t!("Mirror Horizontal").to_string(),
+                    DesignerCanvas::mirror_x,
+                    1,
+                ),
+                (
+                    "mirrorV.svg",
+                    t!("Mirror Vertical").to_string(),
+                    DesignerCanvas::mirror_y,
+                    1,
+                ),
+            ],
+            vec![
+                (
+                    "align_l.svg",
+                    t!("Align Right").to_string(),
+                    DesignerCanvas::align_right,
+                    2,
+                ),
+                (
+                    "align_r.svg",
+                    t!("Align Left").to_string(),
+                    DesignerCanvas::align_left,
+                    2,
+                ),
+                (
+                    "align_t.svg",
+                    t!("Align Top").to_string(),
+                    DesignerCanvas::align_top,
+                    2,
+                ),
+                (
+                    "align_b.svg",
+                    t!("Align Bottom").to_string(),
+                    DesignerCanvas::align_bottom,
+                    2,
+                ),
+                (
+                    "centerV.svg",
+                    t!("Center Vertically").to_string(),
+                    DesignerCanvas::align_center_horizontal,
+                    2,
+                ),
+                (
+                    "centerH.svg",
+                    t!("Center Horizontally").to_string(),
+                    DesignerCanvas::align_center_vertical,
+                    2,
+                ),
+            ],
+        ];
+        let mut bar_buttons = Vec::new();
+        for (group_index, group) in bar_groups.into_iter().enumerate() {
+            if group_index > 0 {
+                let separator = gtk4::Separator::new(Orientation::Vertical);
+                separator.set_margin_start(6);
+                separator.set_margin_end(6);
+                boolean_bar.append(&separator);
+            }
+            for (icon, tooltip, action, min_selected) in group {
+                let image = gtk4::Image::from_resource(&format!("/com/gcodekit5/icons/{}", icon));
+                image.set_pixel_size(28);
+                let btn = gtk4::Button::new();
+                btn.set_child(Some(&image));
+                btn.set_tooltip_text(Some(&tooltip));
+                btn.add_css_class("flat");
+                btn.set_sensitive(false);
+                let canvas_for_bar = canvas.clone();
+                btn.connect_clicked(move |_| action(&canvas_for_bar));
+                boolean_bar.append(&btn);
+                bar_buttons.push((btn.downgrade(), min_selected));
+            }
+        }
+        overlay.add_overlay(&boolean_bar);
+
+        let bar_state = state.clone();
+        gtk4::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
+            let selected = bar_state.borrow().selected_count();
+            let mut alive = false;
+            for (weak, min_selected) in &bar_buttons {
+                if let Some(btn) = weak.upgrade() {
+                    alive = true;
+                    let enabled = selected >= *min_selected;
+                    if btn.is_sensitive() != enabled {
+                        btn.set_sensitive(enabled);
+                    }
+                }
+            }
+            if alive {
+                gtk4::glib::ControlFlow::Continue
+            } else {
+                gtk4::glib::ControlFlow::Break
+            }
+        });
+
         // Attach Overlay to Grid (instead of direct canvas)
         canvas_grid.attach(&overlay, 0, 0, 1, 1);
 
