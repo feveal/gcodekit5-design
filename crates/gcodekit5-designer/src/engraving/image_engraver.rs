@@ -1,6 +1,9 @@
 //! Image Engraving Tool - Generates continuous G-code for laser engraving
 
-use anyhow::{Context, Result};
+use super::shade_engraver::{Ring, scan_spans};
+use crate::gcode_gen::MachineLimits;
+use crate::model::{DesignerShape, Shape};
+use anyhow::{Context, Result, bail};
 use image::{DynamicImage, GrayImage};
 use std::path::Path;
 
@@ -116,10 +119,28 @@ impl EngravingParams {
 pub struct ImageEngraver {
     image: GrayImage,
     params: EngravingParams,
+    mask: Option<ImageMask>,
     #[allow(dead_code)]
     output_width: u32,
     #[allow(dead_code)]
     output_height: u32,
+}
+
+enum ImageMask {
+    Circle {
+        x: f64,
+        y: f64,
+        radius: f64,
+    },
+    Ellipse {
+        x: f64,
+        y: f64,
+        x_variance: f64,
+        y_variance: f64,
+        covariance: f64,
+        radius_product: f64,
+    },
+    Rings(Vec<Ring>),
 }
 
 impl ImageEngraver {
@@ -242,9 +263,152 @@ impl ImageEngraver {
         Ok(Self {
             image: gray,
             params,
+            mask: None,
             output_width,
             output_height,
         })
+    }
+
+    /// Restricts engraving to a closed mask in design coordinates.
+    ///
+    /// # Arguments
+    /// * `boundary` - The effective shape used by the canvas preview.
+    ///
+    /// # Returns
+    /// The engraver with a mask, or an error if its geometry is invalid.
+    pub fn with_mask(mut self, boundary: &Shape) -> Result<Self> {
+        self.mask = Some(Self::mask_geometry(boundary)?);
+        Ok(self)
+    }
+
+    /// Validates the closed geometry used as an image mask.
+    ///
+    /// # Arguments
+    /// * `boundary` - The effective shape used by the canvas preview.
+    ///
+    /// # Returns
+    /// An error if the boundary cannot be used for engraving.
+    pub fn validate_mask(boundary: &Shape) -> Result<()> {
+        Self::mask_geometry(boundary).map(|_| ())
+    }
+
+    fn mask_geometry(boundary: &Shape) -> Result<ImageMask> {
+        let (cx, cy, angle) = match boundary {
+            Shape::Path(path) => {
+                let (x1, y1, x2, y2) = path.bounds();
+                ((x1 + x2) / 2.0, (y1 + y2) / 2.0, path.rotation)
+            }
+            Shape::Circle(circle) => {
+                if !circle.center.x.is_finite()
+                    || !circle.center.y.is_finite()
+                    || !circle.radius.is_finite()
+                    || circle.radius <= 0.0
+                {
+                    bail!("Image mask circle has invalid geometry");
+                }
+                return Ok(ImageMask::Circle {
+                    x: circle.center.x,
+                    y: circle.center.y,
+                    radius: circle.radius,
+                });
+            }
+            Shape::Ellipse(ellipse) => {
+                if !ellipse.center.x.is_finite()
+                    || !ellipse.center.y.is_finite()
+                    || !ellipse.rx.is_finite()
+                    || !ellipse.ry.is_finite()
+                    || !ellipse.rotation.is_finite()
+                    || ellipse.rx <= 0.0
+                    || ellipse.ry <= 0.0
+                {
+                    bail!("Image mask ellipse has invalid geometry");
+                }
+                let (sin, cos) = ellipse.rotation.to_radians().sin_cos();
+                let rx2 = ellipse.rx * ellipse.rx;
+                let ry2 = ellipse.ry * ellipse.ry;
+                let x_variance = rx2 * cos * cos + ry2 * sin * sin;
+                let y_variance = rx2 * sin * sin + ry2 * cos * cos;
+                let covariance = (rx2 - ry2) * sin * cos;
+                let radius_product = ellipse.rx * ellipse.ry;
+                if !x_variance.is_finite()
+                    || !y_variance.is_finite()
+                    || !covariance.is_finite()
+                    || !radius_product.is_finite()
+                    || x_variance <= 0.0
+                    || y_variance <= 0.0
+                    || radius_product <= 0.0
+                {
+                    bail!("Image mask ellipse has invalid geometry");
+                }
+                return Ok(ImageMask::Ellipse {
+                    x: ellipse.center.x,
+                    y: ellipse.center.y,
+                    x_variance,
+                    y_variance,
+                    covariance,
+                    radius_product,
+                });
+            }
+            Shape::Rectangle(rect) => {
+                if !rect.center.x.is_finite()
+                    || !rect.center.y.is_finite()
+                    || !rect.width.is_finite()
+                    || !rect.height.is_finite()
+                    || !rect.rotation.is_finite()
+                    || !rect.corner_radius.is_finite()
+                    || rect.width <= 0.0
+                    || rect.height <= 0.0
+                {
+                    bail!("Image mask rectangle has invalid geometry");
+                }
+                (0.0, 0.0, 0.0)
+            }
+            Shape::Triangle(triangle) => {
+                if !triangle.center.x.is_finite()
+                    || !triangle.center.y.is_finite()
+                    || !triangle.width.is_finite()
+                    || !triangle.height.is_finite()
+                    || !triangle.rotation.is_finite()
+                    || triangle.width <= 0.0
+                    || triangle.height <= 0.0
+                    || triangle.right_angle_corner > 3
+                {
+                    bail!("Image mask triangle has invalid geometry");
+                }
+                (0.0, 0.0, 0.0)
+            }
+            Shape::Polygon(_) => (0.0, 0.0, 0.0),
+            _ => bail!("Unsupported image mask boundary"),
+        };
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let place = |p: lyon::math::Point| {
+            let (dx, dy) = (p.x as f64 - cx, p.y as f64 - cy);
+            (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+        };
+        let mut rings: Vec<Ring> = Vec::new();
+        for event in boundary.render().iter() {
+            match event {
+                lyon::path::Event::Begin { at } => rings.push(vec![place(at)]),
+                lyon::path::Event::Line { to, .. } => {
+                    if let Some(ring) = rings.last_mut() {
+                        ring.push(place(to));
+                    }
+                }
+                lyon::path::Event::End { close: true, .. } => {}
+                lyon::path::Event::End { close: false, .. } => bail!("Image mask is open"),
+                lyon::path::Event::Quadratic { .. } | lyon::path::Event::Cubic { .. } => {
+                    bail!("Curved modified image masks are not supported for engraving")
+                }
+            }
+        }
+        if rings.is_empty()
+            || rings.iter().any(|ring| {
+                ring.len() < 3 || ring.iter().any(|(x, y)| !x.is_finite() || !y.is_finite())
+            })
+        {
+            bail!("Image mask has invalid geometry");
+        }
+        Ok(ImageMask::Rings(rings))
     }
 
     /// Get the output dimensions in millimeters
@@ -377,6 +541,11 @@ impl ImageEngraver {
 
     /// Generate G-code
     pub fn generate_gcode(&self) -> Result<String> {
+        if let Some(mask) = &self.mask {
+            return self
+                .generate_masked_gcode(mask, None)
+                .map(|(gcode, _)| gcode);
+        }
         let mut gcode = String::new();
 
         gcode.push_str("; GcodeKit5 Image Engraving\n");
@@ -411,6 +580,228 @@ impl ImageEngraver {
         gcode.push_str("G0 X0 Y0\n");
 
         Ok(gcode)
+    }
+
+    pub(crate) fn generate_gcode_with_limits(
+        &self,
+        limits: Option<&MachineLimits>,
+    ) -> Result<(String, bool)> {
+        match &self.mask {
+            Some(mask) => self.generate_masked_gcode(mask, limits),
+            None => self.generate_gcode().map(|gcode| (gcode, false)),
+        }
+    }
+
+    fn generate_masked_gcode(
+        &self,
+        mask: &ImageMask,
+        limits: Option<&MachineLimits>,
+    ) -> Result<(String, bool)> {
+        let pixel_spacing = 25.4 / f64::from(self.params.ppi);
+        if !pixel_spacing.is_finite() || pixel_spacing <= 0.0 {
+            bail!("Image engraving resolution must be positive");
+        }
+        let x_spacing = f64::from(self.params.width_mm) / f64::from(self.image.width());
+        let y_spacing = self.params.height_mm.map_or(pixel_spacing, |height| {
+            f64::from(height) / f64::from(self.image.height())
+        });
+        if !x_spacing.is_finite() || !y_spacing.is_finite() || x_spacing <= 0.0 || y_spacing <= 0.0
+        {
+            bail!("Image engraving dimensions must be positive");
+        }
+        let vertical = self.params.scan_direction == ScanDirection::Vertical;
+        let rings: Vec<Ring> = match mask {
+            ImageMask::Circle { .. } | ImageMask::Ellipse { .. } => Vec::new(),
+            ImageMask::Rings(rings) => rings
+                .iter()
+                .map(|ring| {
+                    ring.iter()
+                        .map(|&(x, y)| if vertical { (y, x) } else { (x, y) })
+                        .collect()
+                })
+                .collect(),
+        };
+        let (along_offset, across_offset, along_count, across_count, along_spacing, across_spacing) =
+            if vertical {
+                (
+                    f64::from(self.params.offset_y),
+                    f64::from(self.params.offset_x),
+                    self.image.height(),
+                    self.image.width(),
+                    y_spacing,
+                    x_spacing,
+                )
+            } else {
+                (
+                    f64::from(self.params.offset_x),
+                    f64::from(self.params.offset_y),
+                    self.image.width(),
+                    self.image.height(),
+                    x_spacing,
+                    y_spacing,
+                )
+            };
+        if !along_offset.is_finite() || !across_offset.is_finite() {
+            bail!("Image engraving position must be finite");
+        }
+
+        let mut gcode = format!(
+            "; GcodeKit5 Image Engraving\n; Feed Rate: {} \n; Max Power: {}% \nG90 G17 G40 G21\nM5\n",
+            self.params.feed_rate, self.params.max_power
+        );
+        let along_word = if vertical { 'Y' } else { 'X' };
+        let across_word = if vertical { 'X' } else { 'Y' };
+        let mut forward = !vertical;
+        let mut has_content = false;
+        let mut outside_limits = false;
+        for scan_index in (0..across_count).rev() {
+            let across_index = if vertical {
+                scan_index
+            } else {
+                across_count - 1 - scan_index
+            };
+            let across = ((across_offset + f64::from(across_index) * across_spacing) * 100.0)
+                .round()
+                / 100.0;
+            let spans = match mask {
+                ImageMask::Circle { x, y, radius } => {
+                    let (along_center, across_center) = if vertical { (*y, *x) } else { (*x, *y) };
+                    let delta = across - across_center;
+                    if delta.abs() < *radius {
+                        let half_span = (radius * radius - delta * delta).sqrt();
+                        vec![(along_center - half_span, along_center + half_span)]
+                    } else {
+                        Vec::new()
+                    }
+                }
+                ImageMask::Ellipse {
+                    x,
+                    y,
+                    x_variance,
+                    y_variance,
+                    covariance,
+                    radius_product,
+                } => {
+                    let (along_center, across_center, across_variance) = if vertical {
+                        (*y, *x, *x_variance)
+                    } else {
+                        (*x, *y, *y_variance)
+                    };
+                    let delta = across - across_center;
+                    let normalized = delta / across_variance.sqrt();
+                    if normalized.abs() < 1.0 {
+                        let center = along_center + covariance / across_variance * delta;
+                        let half_span = radius_product / across_variance.sqrt()
+                            * (1.0 - normalized * normalized).sqrt();
+                        vec![(center - half_span, center + half_span)]
+                    } else {
+                        Vec::new()
+                    }
+                }
+                ImageMask::Rings(_) => scan_spans(&rings, across),
+            };
+            let mut segments: Vec<(f64, f64, u32)> = Vec::new();
+
+            // Round mask edges inward so coordinate formatting cannot cross the boundary.
+            for (start, end) in spans {
+                let start = (start * 100.0).ceil() / 100.0;
+                let end = (end * 100.0).floor() / 100.0;
+                for along_index in 0..along_count {
+                    let pixel_start = along_offset + f64::from(along_index) * along_spacing;
+                    let pixel_end = pixel_start + along_spacing;
+                    let from = ((pixel_start * 100.0).round() / 100.0).max(start);
+                    let to = ((pixel_end * 100.0).round() / 100.0).min(end);
+                    if to <= from {
+                        continue;
+                    }
+                    let (x, y) = if vertical {
+                        (scan_index, self.image.height() - 1 - along_index)
+                    } else {
+                        (along_index, scan_index)
+                    };
+                    let intensity = self.image.get_pixel(x, y).0[0];
+                    let power = self.intensity_to_power(intensity);
+                    if power > 0 {
+                        if let Some(last) = segments.last_mut()
+                            && last.2 == power
+                            && (last.1 - from).abs() < 1e-9
+                        {
+                            last.1 = to;
+                        } else {
+                            segments.push((from, to, power));
+                        }
+                    }
+                }
+            }
+            if segments.is_empty() {
+                continue;
+            }
+            if !forward {
+                segments.reverse();
+            }
+            let Some(first) = segments.first() else {
+                continue;
+            };
+            let Some(last) = segments.last() else {
+                continue;
+            };
+            let from = if forward { first.0 } else { first.1 };
+            let to = if forward { last.1 } else { last.0 };
+            let (entry, exit) = if forward {
+                (from - f64::from(OVERSCAN_MM), to + f64::from(OVERSCAN_MM))
+            } else {
+                (from + f64::from(OVERSCAN_MM), to - f64::from(OVERSCAN_MM))
+            };
+            let entry = (entry * 100.0).round() / 100.0;
+            let exit = (exit * 100.0).round() / 100.0;
+            if let Some(limits) = limits {
+                let (along_min, along_max, across_min, across_max) = if vertical {
+                    (limits.y_min, limits.y_max, limits.x_min, limits.x_max)
+                } else {
+                    (limits.x_min, limits.x_max, limits.y_min, limits.y_max)
+                };
+                outside_limits |= entry < along_min - 1e-6
+                    || entry > along_max + 1e-6
+                    || exit < along_min - 1e-6
+                    || exit > along_max + 1e-6
+                    || across < across_min - 1e-6
+                    || across > across_max + 1e-6;
+            }
+            if !has_content {
+                gcode.push_str(&format!(
+                    "G0 {along_word}{entry:.2} {across_word}{across:.2} F{:.0}\n",
+                    self.params.travel_rate
+                ));
+            } else {
+                gcode.push_str(&format!(
+                    "G0 {along_word}{entry:.2} {across_word}{across:.2}\n"
+                ));
+            }
+            gcode.push_str(&format!(
+                "G1 {along_word}{from:.2} S0 F{:.0} M4\n",
+                self.params.feed_rate
+            ));
+            let mut position = from;
+            for (start, end, power) in segments {
+                let (segment_start, destination) =
+                    if forward { (start, end) } else { (end, start) };
+                if (position - segment_start).abs() > 1e-9 {
+                    gcode.push_str(&format!("{along_word}{segment_start:.2} S0\n"));
+                }
+                gcode.push_str(&format!("{along_word}{destination:.2} S{power}\n"));
+                position = destination;
+            }
+            gcode.push_str(&format!("{along_word}{exit:.2} S0\n"));
+            has_content = true;
+            if self.params.bidirectional {
+                forward = !forward;
+            }
+        }
+        if !has_content {
+            gcode.push_str("; No content to engrave\n");
+        }
+        gcode.push_str("M5\nG0 X0 Y0\n");
+        Ok((gcode, outside_limits))
     }
 
     fn generate_horizontal(

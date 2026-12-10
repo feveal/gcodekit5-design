@@ -5,6 +5,7 @@
 **Status**: Stable Release
 
 ### 1.0.1 - Designer Shade Object and Selection
+- **Mask group**: the toolbar enables the mask button for exactly one ungrouped raster image and one ungrouped circle, ellipse, rectangle, triangle, polygon or closed straight-line polyline. It groups both objects, clips the canvas preview and laser engraving, and supports ungroup, undo/redo and project save/load. The boundary is not engraved separately. Open polylines, curved paths, curved modified boundaries and rounded rectangles cannot be engraved as masks. Raster images still require their original files when reopening a project.
 - ✅ **Shade object**: right-click one selected closed path and choose `Shade` to create an independent filled-area object (the original path is kept). Open contours or a selection other than exactly one path show a timed notice. Creation supports undo/redo; shades are serialized as `shape_type "shade"` (boundary SVG path data plus feed, travel, power, PPI and scan direction).
   - Canvas: translucent orange even-odd fill with the outline drawn on top.
   - Properties (`Shade Engraving`): feed rate, travel rate, single power (0-100 %), resolution in PPI (default 254) and scan direction (horizontal or vertical).

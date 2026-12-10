@@ -224,10 +224,22 @@ impl DesignerState {
         let mut shape_toolpaths: Vec<(DrawingObject, Vec<crate::Toolpath>, bool)> = Vec::new();
 
         // Obtener el ID del objeto seleccionado (si hay)
-        let selected_ids = self
+        let mut selected_ids = self
             .canvas
             .selection_manager
             .selected_ids(&self.canvas.shape_store);
+        for obj in self.canvas.shapes() {
+            if matches!(&obj.shape, crate::model::Shape::RasterImage(image) if image.mask_group)
+                && !selected_ids.contains(&obj.id)
+                && obj.group_id.is_some_and(|group| {
+                    self.canvas
+                        .shapes()
+                        .any(|member| member.group_id == Some(group) && member.selected)
+                })
+            {
+                selected_ids.push(obj.id);
+            }
+        }
 
         // Collect shape IDs in reverse draw order (front to back) for G-code generation
         let shape_ids: Vec<u64> = self.canvas.shape_store.draw_order_iter().collect();
@@ -236,6 +248,16 @@ impl DesignerState {
             let Some(shape_obj) = self.canvas.shape_store.get(shape_id) else {
                 continue;
             };
+            if super::shapes::is_mask_boundary(&shape_obj.shape)
+                && shape_obj.group_id.is_some_and(|group_id| {
+                    self.canvas.shapes().any(|obj| {
+                        obj.group_id == Some(group_id)
+                            && matches!(&obj.shape, crate::model::Shape::RasterImage(image) if image.mask_group)
+                    })
+                })
+            {
+                continue;
+            }
 
             // An offset with "keep original" cuts both the offset shape and the original.
             let variants: Vec<crate::canvas::DrawingObject> = std::iter::once(shape_obj.clone())
@@ -579,8 +601,9 @@ impl DesignerState {
         gcode_gen: &ToolpathToGcode,
         shape_toolpaths: &[(DrawingObject, Vec<crate::Toolpath>, bool)],
         header_speed: u32,
-    ) {
+    ) -> bool {
         let mut line_number = 10;
+        let mut raster_outside_limits = false;
         // The header starts the CNC spindle at `header_speed`; a later shape
         // that asks for another speed gets an `S` word before it cuts.
         let mut spindle_speed = header_speed;
@@ -624,6 +647,14 @@ impl DesignerState {
                     );
                     continue;
                 }
+                let mask = match self.mask_boundary(shape.id) {
+                    Ok(boundary) => boundary.map(DrawingObject::get_effective_shape),
+                    Err(error) => {
+                        tracing::error!(shape_id = shape.id, ?error, "Cannot resolve raster mask");
+                        gcode.push_str("; ERROR: Invalid raster mask; image not engraved\n");
+                        continue;
+                    }
+                };
 
                 // Calcular esquina inferior izquierda
                 let start_x = raster.center.x - raster.width_mm / 2.0;
@@ -665,7 +696,11 @@ impl DesignerState {
                     line_spacing: 1.0,
                 };
 
-                let engraver_result = if let Some(path) = &raster.original_path {
+                let engraver_result = if raster.mask_group && !raster.image_data.is_empty() {
+                    image::load_from_memory(&raster.image_data)
+                        .map_err(anyhow::Error::from)
+                        .and_then(|image| ImageEngraver::from_image(image, params))
+                } else if let Some(path) = &raster.original_path {
                     ImageEngraver::from_file(path, params)
                 } else if !raster.image_data.is_empty() {
                     match image::load_from_memory(&raster.image_data) {
@@ -679,14 +714,24 @@ impl DesignerState {
                     continue;
                 };
 
+                let engraver_result = engraver_result.and_then(|engraver| match &mask {
+                    Some(boundary) => engraver.with_mask(boundary),
+                    None => Ok(engraver),
+                });
                 match engraver_result {
-                    Ok(engraver) => match engraver.generate_gcode() {
-                        Ok(image_gcode) => {
+                    Ok(engraver) => match engraver
+                        .generate_gcode_with_limits(gcode_gen.machine_limits.as_ref())
+                    {
+                        Ok((image_gcode, outside_limits)) => {
+                            raster_outside_limits |= outside_limits;
                             gcode.push_str(&image_gcode);
                             gcode.push('\n');
                         }
                         Err(e) => {
                             tracing::error!(shape_id = shape.id, error = %e, "Failed to generate raster G-code");
+                            if raster.mask_group {
+                                gcode.push_str("; ERROR: Masked raster image not engraved\n");
+                            }
                         }
                     },
                     Err(e) => {
@@ -695,6 +740,9 @@ impl DesignerState {
                             error = %e,
                             "Failed to create raster image engraver"
                         );
+                        if raster.mask_group {
+                            gcode.push_str("; ERROR: Masked raster image not engraved\n");
+                        }
                     }
                 }
 
@@ -797,6 +845,7 @@ impl DesignerState {
                 }
             }
         } // for (shape, toolpaths, pocket_fallback_to_profile)
+        raster_outside_limits
     }
 
     /// Generates G-code from the current design and reports whether any toolpath
@@ -845,15 +894,17 @@ impl DesignerState {
             total_length,
         ));
 
-        let has_violation = shape_toolpaths
+        let mut has_violation = shape_toolpaths
             .iter()
             .flat_map(|(_, tps, _)| tps.iter())
             .any(|tp| gcode_gen.has_boundary_violation(tp));
+        let mut shape_gcode = String::new();
+        has_violation |=
+            self.emit_shapes_gcode(&mut shape_gcode, &gcode_gen, &shape_toolpaths, header_speed);
         if has_violation {
             gcode.push_str(LIMIT_WARNING);
         }
-
-        self.emit_shapes_gcode(&mut gcode, &gcode_gen, &shape_toolpaths, header_speed);
+        gcode.push_str(&shape_gcode);
 
         gcode.push_str(&gcode_gen.generate_footer());
 

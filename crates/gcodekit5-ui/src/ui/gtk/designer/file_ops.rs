@@ -333,13 +333,9 @@ impl DocumentHandles {
                             DesignMode::ThreeD => MachineMode::Cnc3D,
                         });
 
-                        let mut max_id = 0;
                         let mut restored_shapes = 0;
                         for shape_data in design.shapes {
                             let id = shape_data.id as u64;
-                            if id > max_id {
-                                max_id = id;
-                            }
                             // In open_file(), after to_drawing_object:
                             if let Ok(mut obj) =
                                 DesignFile::to_drawing_object(&shape_data, id as i32)
@@ -353,7 +349,6 @@ impl DocumentHandles {
                             }
                         }
 
-                        state.canvas.set_next_id(max_id + 1);
                         // Drop undo history of the previously open document.
                         state.clear_history();
                         state.is_modified = false;
@@ -802,6 +797,8 @@ impl DesignerView {
         // ------------------------------------------------------------
 
         dialog.pick_save(parent.as_ref(), move |file| {
+            let confirmation_canvas = canvas.clone();
+            super::generate_with_valid_masks(&confirmation_canvas, move || {
                     if let Some(mut path) = file.path() {
                         let folder_to_save = if path.is_file() {
                             path.parent().unwrap_or(&path).to_path_buf()
@@ -895,7 +892,7 @@ impl DesignerView {
                             let parent = crate::ui::gtk::file_dialog::parent_window(&canvas.widget);
                             crate::ui::gtk::common::dialog::show_warning(
                                 &t!("Out of limits warning"),
-                                &t!("The generated G-code contains coordinates outside the machine working area (Negative values). Review the path before sending it to the machine."),
+                                &t!("The generated G-code contains coordinates outside the machine working area. Review the path before sending it to the machine."),
                                 parent.as_ref(),
                             );
                         }
@@ -936,7 +933,8 @@ impl DesignerView {
                             }
                         }
                     }
-                });
+            });
+        });
     }
 
     pub fn export_svg(&self) {

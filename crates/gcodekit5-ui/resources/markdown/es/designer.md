@@ -29,7 +29,7 @@ En la esquina superior izquierda se encuentra el panel de herramientas de selecc
 - Exportar a G-code o SVG
 - Generar el "Frame" para ajuste del material en máquina
 - Generar el G-code final. Al generar el G-code se salta a la pestaña del Visualizador para comprobar el resultado antes de lanzar el trabajo.
-- Algunas funciones como radio en las eesquinas de un objeto, solo están disponibles para los Path. Si lo desea, mediante el menú contextual puede convertir un objeto como el Texto en Path y de ese modo poder hacer offset y otras operaciones exclusivas para los Path.
+- Algunas funciones como radio en las esquinas de un objeto, solo están disponibles para los Path. Si lo desea, mediante el menú contextual puede convertir un objeto como el Texto en Path y de ese modo poder hacer offset y otras operaciones exclusivas para los Path.
 
 - Ejemplo: Convertir texto en Path.
 
@@ -83,6 +83,7 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
       - El valor de chaflán se aplica con medida real sobre la arista (por ejemplo, chaflán 10 = recorte de 10 mm por lado en una esquina de 90 grados).
 ---
 ## Panel de Objetos
+
   <img src="../../help_images/order_objects_1.png" width="300">
       En el panel de objetos aparece la lista de objetos con:
         <li> Número de orden</li>Láser 2D
@@ -116,7 +117,7 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 
 - En las propiedades particulares del objeto hay tres check para definir por donde se quiere llevar la herramienta respecto del objeto, puede ser centrada, por el Interior o por el Exterior. Al marcar Interior o Exterior, se traza un offset del objeto a una distancia que es el radio de la herramienta definida en la configuración de herramienta. Esta línea se ve a puntos y será la que se usará para la generación del G-code
 
-  <img src="../../help_images/cam1" width="400">
+  <img src="../../help_images/cam1" width="600">
 
   <img src="../../help_images/cam2" width="600"><
 
@@ -124,7 +125,7 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 
 ---
   
-## Operaciones Booleanas, Simetrias y Alineación
+## Operaciones Booleanas, Simetrias, Alineación de objetos y Mascara Raster
 
 <img src="../../help_images/operations" width="500">
 
@@ -133,6 +134,15 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 - Cuando se seleccionan varios objetos se pueden realizar operaciones Booleanas como Union, Diferencia e Intersección entre figuras.
 - Las operaciones de Simetria se pueden realizar tanto de un objeto como varios, en Vertical y Horizontal.
 - Varios objetos se pueden alinear por la derecha, izquierda, arriba, abajo y centrar Verticalmente y horizontalmente.
+- El botón de máscara agrupa una imagen y un círculo, elipse, rectángulo, triángulo, polígono o polilínea cerrada de segmentos rectos que no estén agrupados. Las polilíneas abiertas y los trazados curvos no se pueden usar como máscaras. El lienzo y el código G láser muestran y graban solo el área recortada, sin grabar el contorno por separado. Se pueden desagrupar para restaurar y editar la imagen original. Los modificadores que producen contornos curvos y los rectángulos redondeados no se admiten para el grabado. La relación de máscara se guarda; el archivo de imagen original debe estar disponible al volver a abrir el proyecto. Las máscaras guardadas antes de esta función deben recrearse una vez.
+
+  <img src="../../help_images/mask1" width="300">
+  
+  <img src="../../help_images/mask2" width="300">
+  
+- Al seleccionar el grupo de máscara se muestran los ajustes de grabado láser de la imagen.
+- El grabado con máscara utiliza coordenadas de 0,01 mm y movimientos modales; los bordes de la máscara se redondean hacia el interior.
+- El recorrido de aceleración de 2,5 mm con el láser apagado puede salir de la imagen; estos movimientos se comprueban contra los límites configurados de la máquina.
 
   
 ## Menú contextual

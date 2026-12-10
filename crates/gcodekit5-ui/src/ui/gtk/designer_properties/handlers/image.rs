@@ -1,11 +1,12 @@
 //! Image engraving property handlers for the properties panel.
 //!
-//! Every edit is applied to all selected raster images as a single undoable change.
+//! Edits apply to selected raster images or the image of a selected mask group.
 //! Text entries apply on commit (Enter / focus-out) via [`super::connect_entry_commit`].
 
 use super::{change_selected_with_undo, connect_entry_commit};
 use crate::ui::gtk::common::text_dropdown::TextDropDownExt;
 use gcodekit5_core::{Shared, SharedOption};
+use gcodekit5_designer::commands::{ChangeProperty, CompositeCommand, DesignerCommand};
 use gcodekit5_designer::designer_state::DesignerState;
 use gcodekit5_designer::model::{RasterImage, Shape};
 use gtk4::prelude::*;
@@ -15,7 +16,7 @@ use std::rc::Rc;
 /// Callback type used to redraw the canvas and refresh the panel.
 type RedrawCallback = SharedOption<Rc<dyn Fn()>>;
 
-/// Applies `modify` to every selected raster image as one undo step, then redraws.
+/// Applies `modify` to the selected raster images or mask image, then redraws.
 fn apply_to_selected_images<F>(
     state: &Shared<DesignerState>,
     redraw_callback: &RedrawCallback,
@@ -26,10 +27,30 @@ fn apply_to_selected_images<F>(
 {
     let changed = {
         let mut designer_state = state.borrow_mut();
-        change_selected_with_undo(&mut designer_state, name, |obj| match &mut obj.shape {
-            Shape::RasterImage(img) => modify(img),
-            _ => false,
-        })
+        if let Some(image) = super::super::selected_mask_image(&designer_state) {
+            let old = image.clone();
+            let mut new = old.clone();
+            if let Shape::RasterImage(image) = &mut new.shape
+                && modify(image)
+            {
+                designer_state.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+                    commands: vec![DesignerCommand::ChangeProperty(ChangeProperty {
+                        id: old.id,
+                        old_state: old,
+                        new_state: new,
+                    })],
+                    name: name.to_string(),
+                }));
+                true
+            } else {
+                false
+            }
+        } else {
+            change_selected_with_undo(&mut designer_state, name, |obj| match &mut obj.shape {
+                Shape::RasterImage(img) => modify(img),
+                _ => false,
+            })
+        }
     };
     if changed {
         let cb = redraw_callback.borrow().clone();

@@ -242,12 +242,90 @@ impl DesignerCanvas {
                 cr.set_line_width(2.0 / zoom);
             }
 
-            Self::draw_shape_geometry(cr, &display_shape);
-
-            // "Keep original": also draw the un-offset shape, matching the G-code.
-            if let Some(original) = obj.original_copy() {
-                Self::draw_shape_geometry(cr, &original.get_effective_shape());
+            let _ = cr.save();
+            let mut draw_shape = true;
+            if let Shape::RasterImage(raster) = &obj.shape
+                && raster.mask_group
+            {
+                match state.mask_boundary(obj.id) {
+                    Ok(Some(boundary)) => {
+                        let shape = boundary.get_effective_shape();
+                        if let Shape::Circle(circle) = &shape
+                            && (!circle.center.x.is_finite()
+                                || !circle.center.y.is_finite()
+                                || !circle.radius.is_finite()
+                                || circle.radius <= 0.0)
+                        {
+                            tracing::warn!(shape_id = obj.id, "Invalid mask circle");
+                            let _ = cr.restore();
+                            continue;
+                        }
+                        if let Shape::Ellipse(ellipse) = &shape
+                            && (!ellipse.center.x.is_finite()
+                                || !ellipse.center.y.is_finite()
+                                || !ellipse.rx.is_finite()
+                                || !ellipse.ry.is_finite()
+                                || !ellipse.rotation.is_finite()
+                                || ellipse.rx <= 0.0
+                                || ellipse.ry <= 0.0)
+                        {
+                            tracing::warn!(shape_id = obj.id, "Invalid mask ellipse");
+                            let _ = cr.restore();
+                            continue;
+                        }
+                        let _ = cr.save();
+                        if let Shape::Path(path) = &shape
+                            && path.rotation.abs() > 1e-9
+                        {
+                            let (x1, y1, x2, y2) = path.bounds();
+                            let (cx, cy) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
+                            cr.translate(cx, cy);
+                            cr.rotate(path.rotation.to_radians());
+                            cr.translate(-cx, -cy);
+                        }
+                        match &shape {
+                            Shape::Circle(circle) => {
+                                cr.new_path();
+                                cr.arc(
+                                    circle.center.x,
+                                    circle.center.y,
+                                    circle.radius,
+                                    0.0,
+                                    2.0 * std::f64::consts::PI,
+                                );
+                            }
+                            Shape::Ellipse(ellipse) => {
+                                cr.new_path();
+                                cr.translate(ellipse.center.x, ellipse.center.y);
+                                cr.rotate(ellipse.rotation.to_radians());
+                                cr.scale(ellipse.rx, ellipse.ry);
+                                cr.arc(0.0, 0.0, 1.0, 0.0, 2.0 * std::f64::consts::PI);
+                            }
+                            _ => Self::append_lyon_path(cr, &shape.render()),
+                        }
+                        let _ = cr.restore();
+                        cr.set_fill_rule(gtk4::cairo::FillRule::EvenOdd);
+                        cr.clip();
+                    }
+                    Ok(None) => {
+                        tracing::warn!(shape_id = obj.id, "Mask group is missing");
+                        draw_shape = false;
+                    }
+                    Err(error) => {
+                        tracing::warn!(shape_id = obj.id, ?error, "Invalid mask group");
+                        draw_shape = false;
+                    }
+                }
             }
+            if draw_shape {
+                Self::draw_shape_geometry(cr, &display_shape);
+
+                // "Keep original": also draw the un-offset shape, matching the G-code.
+                if let Some(original) = obj.original_copy() {
+                    Self::draw_shape_geometry(cr, &original.get_effective_shape());
+                }
+            }
+            let _ = cr.restore();
 
             // Draw resize handles on the visible shape.
             if selected_count <= 1 && obj.selected {
@@ -949,6 +1027,11 @@ impl DesignerCanvas {
 
     /// Strokes a lyon path, including its curves (e.g. the circular center hole).
     fn stroke_lyon_path(cr: &gtk4::cairo::Context, path: &lyon::path::Path) {
+        Self::append_lyon_path(cr, path);
+        let _ = cr.stroke();
+    }
+
+    fn append_lyon_path(cr: &gtk4::cairo::Context, path: &lyon::path::Path) {
         cr.new_path();
         for event in path.iter() {
             match event {
@@ -979,7 +1062,6 @@ impl DesignerCanvas {
                 }
             }
         }
-        let _ = cr.stroke();
     }
 
     fn draw_origin_crosshair(cr: &gtk4::cairo::Context, zoom: f64) {

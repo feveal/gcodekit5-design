@@ -163,6 +163,14 @@ impl PropertiesPanel {
         self.offset_unit_label.set_text(unit_label);
         self.chamfer_unit_label.set_text(unit_label);
 
+        let mask_image = {
+            let state = self.state.borrow();
+            super::selected_mask_image(&state).and_then(|object| match &object.shape {
+                Shape::RasterImage(image) => Some(image.clone()),
+                _ => None,
+            })
+        };
+
         // Extract data first to avoid holding the borrow while updating widgets
         let selection_data = {
             let designer_state = self.state.borrow();
@@ -338,7 +346,8 @@ impl PropertiesPanel {
             let machine_mode = self.state.borrow().machine_mode();
             let is_laser = machine_mode == MachineMode::Laser2D;
 
-            let is_raster = matches!(shape_opt, Some(Shape::RasterImage(_) | Shape::Shade(_)));
+            let is_raster = mask_image.is_some()
+                || matches!(shape_opt, Some(Shape::RasterImage(_) | Shape::Shade(_)));
             // CAM frame: only relevant for CNC 3D and non-raster shapes.
             self.cam_frame.set_visible(!is_laser && !is_raster);
             self.ops_frame.set_visible(!is_raster && any_not_text);
@@ -362,6 +371,10 @@ impl PropertiesPanel {
                 system,
                 is_laser,
             );
+            if let Some(image) = &mask_image {
+                self.refresh_image_engraving(image);
+                self.laser_override_frame.set_visible(false);
+            }
 
             // Update CAM properties (common to all shapes)
             let cam_enabled = !is_laser && !is_raster;
@@ -681,27 +694,7 @@ impl PropertiesPanel {
                     self.timing_pulley_frame.set_visible(false);
                     self.ops_frame.set_visible(false);
                     self.cam_frame.set_visible(false);
-                    self.image_engraving_frame.set_visible(true);
-                    self.shade_engraving_frame.set_visible(false);
-
-                    self.image_feed_rate_entry
-                        .set_text(&r.feed_rate.to_string());
-                    self.image_travel_rate_entry
-                        .set_text(&r.travel_rate.to_string());
-                    self.image_min_power_entry
-                        .set_text(&r.min_power.to_string());
-                    self.image_max_power_entry
-                        .set_text(&r.max_power.to_string());
-                    self.image_ppi_entry.set_text(&r.ppi.to_string());
-                    self.image_scan_direction_combo
-                        .set_active_id(Some(&r.scan_direction));
-                    self.image_bidirectional_check.set_active(r.bidirectional);
-                    self.image_invert_check.set_active(r.invert);
-                    self.image_dithering_combo.set_active_id(Some(&r.dithering));
-                    if !*self.has_focus.borrow() {
-                        self.image_halftone_threshold_entry
-                            .set_text(&r.halftone_threshold.to_string());
-                    }
+                    self.refresh_image_engraving(r);
                     // Force lock aspect ratio and disable the button so it cannot be changed
                     self.lock_aspect_ratio.set_active(true);
                     self.lock_aspect_ratio.set_sensitive(false);
@@ -1112,6 +1105,31 @@ impl PropertiesPanel {
             self.rotation_entry.set_tooltip_text(Some(&t!(
                 "Rotate the selection by this angle (degrees). Applied on Enter or when leaving the field."
             )));
+        }
+    }
+
+    fn refresh_image_engraving(&self, image: &gcodekit5_designer::model::RasterImage) {
+        self.image_engraving_frame.set_visible(true);
+        self.shade_engraving_frame.set_visible(false);
+        self.image_feed_rate_entry
+            .set_text(&image.feed_rate.to_string());
+        self.image_travel_rate_entry
+            .set_text(&image.travel_rate.to_string());
+        self.image_min_power_entry
+            .set_text(&image.min_power.to_string());
+        self.image_max_power_entry
+            .set_text(&image.max_power.to_string());
+        self.image_ppi_entry.set_text(&image.ppi.to_string());
+        self.image_scan_direction_combo
+            .set_active_id(Some(&image.scan_direction));
+        self.image_bidirectional_check
+            .set_active(image.bidirectional);
+        self.image_invert_check.set_active(image.invert);
+        self.image_dithering_combo
+            .set_active_id(Some(&image.dithering));
+        if !*self.has_focus.borrow() {
+            self.image_halftone_threshold_entry
+                .set_text(&image.halftone_threshold.to_string());
         }
     }
 

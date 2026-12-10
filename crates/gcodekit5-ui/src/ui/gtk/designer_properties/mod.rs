@@ -42,6 +42,30 @@ fn format_font_points(mm: f64) -> String {
     format!("{:.2}", mm_to_pt(mm))
 }
 
+fn selected_mask_image(
+    state: &DesignerState,
+) -> Option<&gcodekit5_designer::canvas::DrawingObject> {
+    let mut selected = state.canvas.shapes().filter(|object| object.selected);
+    let group = selected.next()?.group_id?;
+    if selected.any(|object| object.group_id != Some(group)) {
+        return None;
+    }
+    let image = state.canvas.shapes().find(|object| {
+        object.group_id == Some(group)
+            && matches!(&object.shape, Shape::RasterImage(raster) if raster.mask_group)
+    })?;
+    let boundary = state.mask_boundary(image.id).ok().flatten()?;
+    if state
+        .canvas
+        .shapes()
+        .filter(|object| object.selected)
+        .any(|object| object.id != image.id && object.id != boundary.id)
+    {
+        return None;
+    }
+    Some(image)
+}
+
 /// Properties panel showing editable properties for selected shapes.
 #[allow(clippy::type_complexity)]
 #[derive(Clone)]

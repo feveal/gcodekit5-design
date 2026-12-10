@@ -80,14 +80,14 @@ impl ShapeStore {
     /// but the draw order will have a duplicate entry. Use `remove` first
     /// if replacing an existing shape.
     pub fn insert(&mut self, id: u64, object: DrawingObject) {
+        let max_id = id.max(object.group_id.unwrap_or(0));
         // Replacing an existing shape must not duplicate it in the draw order.
         if self.shapes.insert(id, object).is_none() {
             self.draw_order.push(id);
         }
-        // Shapes restored with explicit IDs (file load, undo) must never be
-        // overwritten by a later `generate_id()`.
-        if id >= self.next_id {
-            self.next_id = id + 1;
+        // Restored shape and group IDs share the generator's namespace.
+        if max_id >= self.next_id {
+            self.next_id = max_id + 1;
         }
     }
 

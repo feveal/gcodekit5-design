@@ -33,6 +33,8 @@ mod test_dxf_spline_import;
 mod test_dxf_z_metadata;
 #[path = "test_import_transforms_units.rs"]
 mod test_import_transforms_units;
+#[path = "test_mask_engraving.rs"]
+mod test_mask_engraving;
 #[path = "test_path_split.rs"]
 mod test_path_split;
 #[path = "test_pocket_holes.rs"]

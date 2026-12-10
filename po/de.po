@@ -1312,11 +1312,11 @@ msgid "Out of limits warning"
 msgstr "Warnung: Grenzen überschritten"
 
 msgid ""
-"The generated G-code contains coordinates outside the machine working area "
-"(Negative values). Review the path before sending it to the machine."
+"The generated G-code contains coordinates outside the machine working area. "
+"Review the path before sending it to the machine."
 msgstr ""
 "Der erzeugte G-Code enthält Koordinaten außerhalb des "
-"Maschinenarbeitsbereichs (negative Werte). Prüfen Sie die Bahn, bevor Sie "
+"Maschinenarbeitsbereichs. Prüfen Sie die Bahn, bevor Sie "
 "sie an die Maschine senden."
 
 msgid "Exported G-Code:"
@@ -1504,6 +1504,21 @@ msgstr "Gruppieren"
 
 msgid "Ungroup"
 msgstr "Gruppierung aufheben"
+
+msgid "Create image mask"
+msgstr "Bildmaske erstellen"
+
+msgid "Image mask created"
+msgstr "Bildmaske erstellt"
+
+msgid "Invalid image mask"
+msgstr "Ungültige Bildmaske"
+
+msgid "The image or its mask is invalid, or the boundary has unsupported curved modifiers. Re-import the image or ungroup and edit the boundary before trying again."
+msgstr "Das Bild oder seine Maske ist ungültig, oder die Kontur enthält nicht unterstützte gekrümmte Modifikatoren. Importieren Sie das Bild erneut oder heben Sie die Gruppierung auf und bearbeiten Sie die Kontur."
+
+msgid "Cannot create mask group from this selection"
+msgstr "Aus dieser Auswahl kann keine Maskengruppe erstellt werden"
 
 msgid "Union"
 msgstr "Vereinigung"

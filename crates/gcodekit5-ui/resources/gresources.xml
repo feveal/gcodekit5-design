@@ -38,6 +38,7 @@
     <file compressed="true" alias="align_b.svg">icons/align_b.svg</file>
     <file compressed="true" alias="centerV.svg">icons/centerV.svg</file>
     <file compressed="true" alias="centerH.svg">icons/centerH.svg</file>
+    <file compressed="true" alias="mask.svg">icons/mask.svg</file>
   </gresource>
   <gresource prefix="/com/gcodekit5/images">
     <file compressed="true" alias="gcodekit5.png">images/gcodekit5.png</file>
@@ -118,5 +119,7 @@
     <file compressed="true" alias="help_images/text_to_path.png">help_images/text_to_path.png</file>
     <file compressed="true" alias="help_images/offset.png">help_images/offset.png</file>
     <file compressed="true" alias="help_images/operations.png">help_images/operations.png</file>
+    <file compressed="true" alias="help_images/mask1.png">help_images/mask1.png</file>
+    <file compressed="true" alias="help_images/mask2.png">help_images/mask2.png</file>
   </gresource>
 </gresources>

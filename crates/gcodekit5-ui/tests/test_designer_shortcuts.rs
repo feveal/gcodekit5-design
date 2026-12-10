@@ -6,6 +6,7 @@ use gcodekit5_core::shared;
 use gcodekit5_settings::{SettingsController, SettingsDialog, SettingsPersistence};
 use gcodekit5_ui::ui::gtk::common::text_dropdown::TextDropDownExt;
 use gcodekit5_ui::ui::gtk::designer::DesignerView;
+use gcodekit5_ui::ui::gtk::designer_properties::PropertiesPanel;
 use glib::translate::IntoGlib;
 use gtk4::gdk::{Key, ModifierType};
 use gtk4::prelude::*;
@@ -56,6 +57,566 @@ fn find_button_with_tooltip(widget: &gtk4::Widget, tooltip: &str) -> Option<gtk4
         child = current.next_sibling();
     }
     None
+}
+
+fn find_mask_button(widget: &gtk4::Widget) -> Option<gtk4::Button> {
+    if widget.has_css_class("mask-group-button") {
+        return widget.clone().downcast::<gtk4::Button>().ok();
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(button) = find_mask_button(&current) {
+            return Some(button);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+fn find_generate_button(widget: &gtk4::Widget) -> Option<gtk4::Button> {
+    if let Some(button) = widget.downcast_ref::<gtk4::Button>()
+        && button
+            .child()
+            .and_then(|child| child.downcast::<gtk4::Label>().ok())
+            .is_some_and(|label| label.text() == "Generate G-Code")
+    {
+        return Some(button.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(button) = find_generate_button(&current) {
+            return Some(button);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+fn find_frame(widget: &gtk4::Widget, title: &str) -> Option<gtk4::Frame> {
+    if let Some(frame) = widget.downcast_ref::<gtk4::Frame>()
+        && frame
+            .label_widget()
+            .and_then(|label| label.downcast::<gtk4::Label>().ok())
+            .is_some_and(|label| label.text() == title)
+    {
+        return Some(frame.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(frame) = find_frame(&current, title) {
+            return Some(frame);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+fn commit_entry(entry: &gtk4::Entry, value: &str) {
+    entry.set_text(value);
+    entry.emit_by_name::<()>("activate", &[]);
+    let controllers = entry.observe_controllers();
+    for index in 0..controllers.n_items() {
+        if let Some(focus) = controllers
+            .item(index)
+            .and_then(|item| item.downcast::<gtk4::EventControllerFocus>().ok())
+        {
+            focus.emit_by_name::<()>("leave", &[]);
+        }
+    }
+}
+
+fn find_toplevel_button(label: &str) -> Option<gtk4::Button> {
+    gtk4::Window::list_toplevels()
+        .into_iter()
+        .find_map(|window| find_button_with_label(&window, label))
+}
+
+fn count_group_badges(widget: &gtk4::Widget, text: &str) -> usize {
+    let mut count = usize::from(
+        widget.has_css_class("group-badge")
+            && widget
+                .downcast_ref::<gtk4::Label>()
+                .is_some_and(|label| label.text() == text),
+    );
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        count += count_group_badges(&current, text);
+        child = current.next_sibling();
+    }
+    count
+}
+
+fn wait_for_toolbar_refresh() {
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let context = gtk4::glib::MainContext::default();
+    while context.pending() {
+        context.iteration(false);
+    }
+}
+
+fn assert_circle_burns_are_clipped(gcode: &str) {
+    let (mut x, mut y, mut power, mut laser_on) = (0.0_f64, 0.0_f64, 0_u32, false);
+    let mut burns = 0;
+    for line in gcode.lines() {
+        let (mut next_x, mut next_y, mut moving) = (x, y, false);
+        for word in line.split(';').next().unwrap().split_whitespace() {
+            if let Some(value) = word.strip_prefix('X') {
+                next_x = value.parse().unwrap();
+                moving = true;
+            } else if let Some(value) = word.strip_prefix('Y') {
+                next_y = value.parse().unwrap();
+                moving = true;
+            } else if let Some(value) = word.strip_prefix('S') {
+                power = value.parse().unwrap();
+            } else if word == "M4" || word == "M3" {
+                laser_on = true;
+            } else if word == "M5" {
+                laser_on = false;
+            }
+        }
+        if moving && laser_on && power > 0 {
+            for (px, py) in [(x, y), (next_x, next_y)] {
+                assert!((px - 50.0).hypot(py - 50.0) <= 1.0 + 1e-8, "{line}");
+            }
+            burns += 1;
+        }
+        (x, y) = (next_x, next_y);
+    }
+    assert!(burns > 0, "{gcode}");
+}
+
+#[test]
+fn test_mask_toolbar_selection_and_group_creation() {
+    use gcodekit5_designer::model::{
+        DesignCircle, DesignEllipse, DesignLine, DesignPath, DesignRectangle, DesignTriangle,
+        Point, RasterImage, Shape,
+    };
+
+    if !crate::gtk_available("test_mask_toolbar_selection_and_group_creation") {
+        return;
+    }
+    let resource_bytes = glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/gcodekit5.gresource"
+    )));
+    let resource = gtk4::gio::Resource::from_data(&resource_bytes).unwrap();
+    gtk4::gio::resources_register(&resource);
+    let settings = Rc::new(SettingsController::new(
+        shared(SettingsDialog::new()),
+        shared(SettingsPersistence::new()),
+    ));
+    let view = DesignerView::new(None, settings, None);
+    let button = find_mask_button(view.widget.upcast_ref()).expect("mask button");
+    let union = find_button_with_tooltip(view.widget.upcast_ref(), "Union").expect("union button");
+    assert!(button.prev_sibling().unwrap().is::<gtk4::Separator>());
+    assert!(!button.is_sensitive());
+
+    let (image, circle, rectangle, triangle, ellipse, line, open, closed) = {
+        let mut state = view.canvas.state.borrow_mut();
+        let image = state.add_shape_with_undo(Shape::RasterImage(RasterImage::default()));
+        let circle =
+            state.add_shape_with_undo(Shape::Circle(DesignCircle::new(Point::new(0.0, 0.0), 5.0)));
+        let rectangle =
+            state.add_shape_with_undo(Shape::Rectangle(DesignRectangle::new(0.0, 0.0, 10.0, 10.0)));
+        let triangle = state.add_shape_with_undo(Shape::Triangle(DesignTriangle::new(
+            Point::new(0.0, 0.0),
+            10.0,
+            10.0,
+        )));
+        let ellipse = state.add_shape_with_undo(Shape::Ellipse(DesignEllipse::new(
+            Point::new(0.0, 0.0),
+            5.0,
+            3.0,
+        )));
+        let line = state.add_shape_with_undo(Shape::Line(DesignLine::new(
+            Point::new(0.0, 0.0),
+            Point::new(10.0, 10.0),
+        )));
+        let points = [
+            Point::new(0.0, 0.0),
+            Point::new(10.0, 0.0),
+            Point::new(10.0, 10.0),
+        ];
+        let open = state.add_shape_with_undo(Shape::Path(DesignPath::from_points(&points, false)));
+        let closed = state.add_shape_with_undo(Shape::Path(DesignPath::from_points(&points, true)));
+        state.canvas.deselect_all();
+        state.canvas.select_shape(image, false);
+        state.canvas.select_shape(line, true);
+        (
+            image, circle, rectangle, triangle, ellipse, line, open, closed,
+        )
+    };
+    wait_for_toolbar_refresh();
+    assert!(!button.is_sensitive());
+    assert!(!union.is_sensitive());
+    {
+        let mut state = view.canvas.state.borrow_mut();
+        state.canvas.select_shape(image, false);
+        state.canvas.select_shape(open, true);
+    }
+    wait_for_toolbar_refresh();
+    assert!(!button.is_sensitive());
+    for boundary in [rectangle, triangle, ellipse, closed] {
+        let mut state = view.canvas.state.borrow_mut();
+        state.canvas.select_shape(image, false);
+        state.canvas.select_shape(boundary, true);
+        drop(state);
+        wait_for_toolbar_refresh();
+        assert!(button.is_sensitive());
+    }
+    {
+        let mut state = view.canvas.state.borrow_mut();
+        state.canvas.deselect_all();
+        state.canvas.select_shape(image, false);
+        state.canvas.select_shape(circle, true);
+    }
+    wait_for_toolbar_refresh();
+    assert!(button.is_sensitive());
+    assert!(!union.is_sensitive());
+    button.emit_clicked();
+    let state = view.canvas.state.borrow();
+    let group = state.canvas.get_shape(image).unwrap().group_id.unwrap();
+    assert_eq!(
+        state.canvas.get_shape(circle).unwrap().group_id,
+        Some(group)
+    );
+    assert_eq!(state.canvas.get_shape(rectangle).unwrap().group_id, None);
+    assert_eq!(state.canvas.get_shape(line).unwrap().group_id, None);
+    drop(state);
+    assert_eq!(
+        count_group_badges(view.widget.upcast_ref(), &format!("G:{group}")),
+        2
+    );
+    wait_for_toolbar_refresh();
+    assert!(!button.is_sensitive());
+}
+
+#[test]
+fn test_mask_group_shows_and_edits_raster_properties() {
+    use gcodekit5_designer::DesignerState;
+    use gcodekit5_designer::designer_state::MachineMode;
+    use gcodekit5_designer::model::{
+        DesignCircle, DesignEllipse, DesignRectangle, DesignTriangle, Point, RasterImage, Shape,
+    };
+    use std::io::Cursor;
+
+    if !crate::gtk_available("test_mask_group_shows_and_edits_raster_properties") {
+        return;
+    }
+    let mut png = Cursor::new(Vec::new());
+    image::DynamicImage::ImageLuma8(image::GrayImage::from_pixel(10, 10, image::Luma([255])))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let state = shared(DesignerState::new());
+    let (image_id, circle_id) = {
+        let mut state = state.borrow_mut();
+        state.set_machine_mode(MachineMode::Laser2D);
+        let mut image =
+            RasterImage::new(0, Point::new(7.0, 7.0), 10.0, 10.0, png.into_inner(), None);
+        image.ppi = 25.4;
+        image.invert = false;
+        let image_id = state.add_shape_with_undo(Shape::RasterImage(image));
+        let circle_id =
+            state.add_shape_with_undo(Shape::Circle(DesignCircle::new(Point::new(7.0, 7.0), 3.0)));
+        state.canvas.deselect_all();
+        state.canvas.select_shape(image_id, false);
+        state.canvas.select_shape(circle_id, true);
+        state.create_mask_group().unwrap();
+        (image_id, circle_id)
+    };
+    let panel = PropertiesPanel::new(
+        state.clone(),
+        shared(SettingsPersistence::new()),
+        shared(Vec::<Shape>::new()),
+    );
+    let image_frame = find_frame(panel.widget.upcast_ref(), "Laser Engraving").unwrap();
+    let object_frame = find_frame(panel.widget.upcast_ref(), "Laser Config (Object)").unwrap();
+    let grid = image_frame
+        .child()
+        .unwrap()
+        .downcast::<gtk4::Grid>()
+        .unwrap();
+    let feed = grid
+        .child_at(1, 0)
+        .unwrap()
+        .downcast::<gtk4::Entry>()
+        .unwrap();
+    let power = grid
+        .child_at(1, 3)
+        .unwrap()
+        .downcast::<gtk4::Entry>()
+        .unwrap();
+    let scan = grid
+        .child_at(1, 5)
+        .unwrap()
+        .downcast::<gtk4::DropDown>()
+        .unwrap();
+
+    for selected in [circle_id, image_id] {
+        state.borrow_mut().canvas.select_shape(selected, false);
+        panel.update_from_selection();
+        assert!(image_frame.is_visible());
+        assert!(!object_frame.is_visible());
+        assert_eq!(feed.text(), "5000");
+    }
+    commit_entry(&feed, "1650");
+    commit_entry(&power, "40");
+    scan.set_active_id(Some("vertical"));
+    {
+        let state = state.borrow();
+        let Shape::RasterImage(image) = &state.canvas.get_shape(image_id).unwrap().shape else {
+            panic!("expected raster image");
+        };
+        assert_eq!(image.feed_rate, 1650.0);
+        assert_eq!(image.max_power, 40.0);
+        assert_eq!(image.scan_direction, "vertical");
+    }
+    let gcode = state.borrow_mut().generate_gcode(None);
+    assert!(gcode.contains("F1650"), "{gcode}");
+    assert!(gcode.contains("S400"), "{gcode}");
+    assert!(gcode.contains("G0 Y"), "{gcode}");
+    state.borrow_mut().undo();
+    {
+        let state = state.borrow();
+        let Shape::RasterImage(image) = &state.canvas.get_shape(image_id).unwrap().shape else {
+            panic!("expected raster image");
+        };
+        assert_eq!(image.scan_direction, "horizontal");
+    }
+    state.borrow_mut().undo();
+    state.borrow_mut().redo();
+    {
+        let state = state.borrow();
+        let Shape::RasterImage(image) = &state.canvas.get_shape(image_id).unwrap().shape else {
+            panic!("expected raster image");
+        };
+        assert_eq!(image.max_power, 40.0);
+    }
+
+    {
+        let mut state = state.borrow_mut();
+        state.canvas.deselect_all();
+        state.canvas.get_shape_mut(circle_id).unwrap().selected = true;
+        state.canvas.set_selected_id(Some(circle_id));
+    }
+    panel.update_from_selection();
+    assert!(image_frame.is_visible());
+    assert!(!object_frame.is_visible());
+    scan.set_active_id(Some("vertical"));
+    {
+        let state = state.borrow();
+        let image_obj = state.canvas.get_shape(image_id).unwrap();
+        assert!(!image_obj.selected);
+        let Shape::RasterImage(image) = &image_obj.shape else {
+            panic!("expected raster image");
+        };
+        assert_eq!(image.scan_direction, "vertical");
+    }
+    let gcode = state.borrow_mut().generate_gcode(None);
+    assert!(
+        gcode.contains(&format!("Raster Image ID={image_id}")),
+        "{gcode}"
+    );
+    assert!(gcode.contains("F1650"), "{gcode}");
+    assert!(gcode.contains("S400"), "{gcode}");
+
+    let rectangle_id = state
+        .borrow_mut()
+        .add_shape_with_undo(Shape::Rectangle(DesignRectangle::new(30.0, 30.0, 2.0, 2.0)));
+    {
+        let mut state = state.borrow_mut();
+        state.canvas.select_shape(circle_id, false);
+        state.canvas.select_shape(rectangle_id, true);
+    }
+    panel.update_from_selection();
+    assert!(!image_frame.is_visible());
+
+    state.borrow_mut().canvas.select_shape(circle_id, false);
+    state.borrow_mut().ungroup_selected();
+    state.borrow_mut().canvas.select_shape(circle_id, false);
+    panel.update_from_selection();
+    assert!(!image_frame.is_visible());
+    assert!(object_frame.is_visible());
+
+    state.borrow_mut().canvas.select_shape(image_id, false);
+    panel.update_from_selection();
+    assert!(image_frame.is_visible());
+    assert!(!object_frame.is_visible());
+    commit_entry(&feed, "1800");
+    {
+        let state = state.borrow();
+        let Shape::RasterImage(image) = &state.canvas.get_shape(image_id).unwrap().shape else {
+            panic!("expected raster image");
+        };
+        assert_eq!(image.feed_rate, 1800.0);
+    }
+
+    for boundary in [
+        Shape::Rectangle(DesignRectangle::new(4.0, 4.0, 6.0, 5.0)),
+        Shape::Triangle(DesignTriangle::new(Point::new(7.0, 7.0), 6.0, 5.0)),
+        Shape::Ellipse(DesignEllipse::new(Point::new(7.0, 7.0), 3.0, 2.0)),
+    ] {
+        let boundary_id = {
+            let mut state = state.borrow_mut();
+            let boundary_id = state.add_shape_with_undo(boundary);
+            state.canvas.select_shape(image_id, false);
+            state.canvas.select_shape(boundary_id, true);
+            state.create_mask_group().unwrap();
+            state.canvas.select_shape(boundary_id, false);
+            boundary_id
+        };
+        panel.update_from_selection();
+        assert!(image_frame.is_visible());
+        assert!(!object_frame.is_visible());
+        assert_eq!(feed.text(), "1800");
+        let gcode = state.borrow_mut().generate_gcode(None);
+        assert!(gcode.contains("F1800"), "{gcode}");
+        assert!(
+            !gcode.contains(&format!("Shape ID={boundary_id},")),
+            "{gcode}"
+        );
+        {
+            let mut state = state.borrow_mut();
+            state.ungroup_selected();
+            state.canvas.remove_shape_return(boundary_id);
+        }
+    }
+}
+
+#[test]
+fn test_mask_gcode_generation_and_invalid_boundary() {
+    use gcodekit5_designer::model::{DesignCircle, Point, RasterImage, Shape};
+    use std::cell::RefCell;
+    use std::io::Cursor;
+
+    if !crate::gtk_available("test_mask_gcode_generation_and_invalid_boundary") {
+        return;
+    }
+    let resource_bytes = glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/gcodekit5.gresource"
+    )));
+    let resource = gtk4::gio::Resource::from_data(&resource_bytes).unwrap();
+    gtk4::gio::resources_register(&resource);
+    let settings = Rc::new(SettingsController::new(
+        shared(SettingsDialog::new()),
+        shared(SettingsPersistence::new()),
+    ));
+    let view = DesignerView::new(None, settings.clone(), None);
+    let window = gtk4::Window::builder().child(&view.widget).build();
+    window.present();
+    let mut png = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
+        2,
+        2,
+        image::Rgba([0, 0, 0, 255]),
+    ))
+    .write_to(&mut png, image::ImageFormat::Png)
+    .unwrap();
+    let (image, circle) = {
+        let mut state = view.canvas.state.borrow_mut();
+        let mut image =
+            RasterImage::new(0, Point::new(50.0, 50.0), 4.0, 4.0, png.into_inner(), None);
+        image.ppi = 25.4;
+        let image = state.add_shape_with_undo(Shape::RasterImage(image));
+        let circle = state.add_shape_with_undo(Shape::Circle(DesignCircle::new(
+            Point::new(50.0, 50.0),
+            1.0,
+        )));
+        state.canvas.deselect_all();
+        state.canvas.select_shape(image, false);
+        state.canvas.select_shape(circle, true);
+        state.create_mask_group().unwrap();
+        (image, circle)
+    };
+    let generated = Rc::new(RefCell::new(Vec::new()));
+    let generated_callback = generated.clone();
+    view.set_on_gcode_generated(move |gcode| generated_callback.borrow_mut().push(gcode));
+    let button = find_generate_button(view.widget.upcast_ref()).expect("generate button");
+
+    for selected in [image, circle] {
+        view.canvas
+            .state
+            .borrow_mut()
+            .canvas
+            .select_shape(selected, false);
+        button.emit_clicked();
+        wait_for_toolbar_refresh();
+        let output = generated.borrow();
+        let gcode = output
+            .last()
+            .expect("masked G-code generated without confirmation");
+        assert!(
+            gcode.contains(&format!("Raster Image ID={image}")),
+            "{gcode}"
+        );
+        assert!(!gcode.contains(&format!("Shape ID={circle},")), "{gcode}");
+        assert_circle_burns_are_clipped(gcode);
+    }
+
+    {
+        let mut persistence = settings.persistence.borrow_mut();
+        persistence.config_mut().machine.x_limit = 49.0;
+        persistence.config_mut().machine.y_limit = 100.0;
+    }
+    button.emit_clicked();
+    wait_for_toolbar_refresh();
+    assert_eq!(generated.borrow().len(), 3);
+    find_toplevel_button("OK")
+        .expect("out of limits warning")
+        .emit_clicked();
+    wait_for_toolbar_refresh();
+    settings
+        .persistence
+        .borrow_mut()
+        .config_mut()
+        .machine
+        .x_limit = 100.0;
+    {
+        let mut state = view.canvas.state.borrow_mut();
+        state.canvas.deselect_all();
+        let boundary = state.canvas.get_shape_mut(circle).unwrap();
+        boundary.selected = true;
+        state.canvas.set_selected_id(Some(circle));
+    }
+    button.emit_clicked();
+    wait_for_toolbar_refresh();
+    assert_eq!(generated.borrow().len(), 4);
+    assert_circle_burns_are_clipped(generated.borrow().last().unwrap());
+    if let Shape::Circle(circle) = &mut view
+        .canvas
+        .state
+        .borrow_mut()
+        .canvas
+        .get_shape_mut(circle)
+        .unwrap()
+        .shape
+    {
+        circle.radius = 0.0;
+    }
+    button.emit_clicked();
+    wait_for_toolbar_refresh();
+    assert_eq!(generated.borrow().len(), 4);
+    find_toplevel_button("OK")
+        .expect("invalid mask warning")
+        .emit_clicked();
+    wait_for_toolbar_refresh();
+    {
+        let mut state = view.canvas.state.borrow_mut();
+        if let Shape::Circle(circle) = &mut state.canvas.get_shape_mut(circle).unwrap().shape {
+            circle.radius = 1.0;
+        }
+        if let Shape::RasterImage(image) = &mut state.canvas.get_shape_mut(image).unwrap().shape {
+            image.image_data.clear();
+        }
+    }
+    button.emit_clicked();
+    wait_for_toolbar_refresh();
+    assert_eq!(generated.borrow().len(), 4);
+    find_toplevel_button("OK")
+        .expect("invalid image warning")
+        .emit_clicked();
+    window.close();
 }
 
 fn press(controller: &gtk4::EventControllerKey, key: Key, modifiers: ModifierType) -> bool {

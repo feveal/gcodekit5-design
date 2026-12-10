@@ -32,6 +32,42 @@ pub enum CreateShadeError {
     OpenContour,
 }
 
+/// Reasons a raster mask group cannot be created.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreateMaskGroupError {
+    /// Select exactly one raster image and one supported boundary.
+    InvalidSelection,
+    /// Both selected objects must be ungrouped.
+    AlreadyGrouped,
+}
+
+/// Reasons a raster image's mask group cannot be resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaskGroupError {
+    /// The requested object is missing or is not a raster image.
+    InvalidImage,
+    /// A masked image does not have exactly one supported grouped boundary.
+    InvalidBoundary,
+}
+
+pub(super) fn is_mask_boundary(shape: &Shape) -> bool {
+    matches!(
+        shape,
+        Shape::Circle(_)
+            | Shape::Polygon(_)
+            | Shape::Rectangle(_)
+            | Shape::Triangle(_)
+            | Shape::Ellipse(_)
+            | Shape::Path(_)
+    )
+}
+
+fn is_valid_mask_selection_boundary(shape: &Shape) -> bool {
+    is_mask_boundary(shape)
+        && (!matches!(shape, Shape::Path(_))
+            || crate::engraving::ImageEngraver::validate_mask(shape).is_ok())
+}
+
 fn same_laser_params(a: &crate::model::LaserParams, b: &crate::model::LaserParams) -> bool {
     a.feed_rate == b.feed_rate
         && a.power_percent == b.power_percent
@@ -141,16 +177,32 @@ impl DesignerState {
     /// Check if grouping is possible (at least 2 items selected, and at least one is not already in a group).
     pub fn can_group(&self) -> bool {
         let selected: Vec<_> = self.canvas.shapes().filter(|s| s.selected).collect();
-        if selected.len() < 2 {
+        if selected.len() < 2 || self.selection_contains_mask_group() {
             return false;
         }
         selected.iter().any(|s| s.group_id.is_none())
     }
 
-    /// Check if boolean operations are possible (at least 2 items selected).
+    fn selection_contains_mask_group(&self) -> bool {
+        self.canvas.shapes().any(|obj| {
+            matches!(&obj.shape, Shape::RasterImage(raster) if raster.mask_group)
+                && (obj.selected
+                    || obj.group_id.is_some_and(|group_id| {
+                        self.canvas
+                            .shapes()
+                            .any(|member| member.selected && member.group_id == Some(group_id))
+                    }))
+        })
+    }
+
+    /// Check if boolean operations are possible for the selected vector shapes.
     pub fn can_perform_boolean_op(&self) -> bool {
-        let selected_count = self.canvas.shapes().filter(|s| s.selected).count();
-        selected_count >= 2
+        let mut selected = self.canvas.shapes().filter(|obj| obj.selected);
+        let mut count = 0;
+        selected.all(|obj| {
+            count += 1;
+            !matches!(obj.shape, Shape::RasterImage(_))
+        }) && count >= 2
     }
 
     /// Check if ungrouping is possible (any selected item has a group_id).
@@ -426,6 +478,9 @@ impl DesignerState {
 
     /// Groups the selected shapes.
     pub fn group_selected(&mut self) {
+        if self.selection_contains_mask_group() {
+            return;
+        }
         let ids: Vec<u64> = self
             .canvas
             .shapes()
@@ -439,6 +494,97 @@ impl DesignerState {
         let group_id = self.canvas.generate_id();
         let cmd = DesignerCommand::GroupShapes(GroupShapes { ids, group_id });
         self.push_command(cmd);
+    }
+
+    fn mask_group_selection(
+        &self,
+    ) -> Result<(&DrawingObject, &DrawingObject), CreateMaskGroupError> {
+        let mut selected = self.canvas.shapes().filter(|obj| obj.selected);
+        let (Some(first), Some(second), None) = (selected.next(), selected.next(), selected.next())
+        else {
+            return Err(CreateMaskGroupError::InvalidSelection);
+        };
+        let pair = match (&first.shape, &second.shape) {
+            (Shape::RasterImage(_), boundary) if is_valid_mask_selection_boundary(boundary) => {
+                (first, second)
+            }
+            (boundary, Shape::RasterImage(_)) if is_valid_mask_selection_boundary(boundary) => {
+                (second, first)
+            }
+            _ => return Err(CreateMaskGroupError::InvalidSelection),
+        };
+        if first.group_id.is_some() || second.group_id.is_some() {
+            return Err(CreateMaskGroupError::AlreadyGrouped);
+        }
+        Ok(pair)
+    }
+
+    /// Returns whether the current selection can form a raster mask group.
+    pub fn can_create_mask_group(&self) -> bool {
+        self.mask_group_selection().is_ok()
+    }
+
+    /// Resolves the boundary of a raster image's mask group.
+    ///
+    /// # Arguments
+    /// * `image_id` - Canvas object ID of the raster image.
+    ///
+    /// # Returns
+    /// The boundary, `None` for an unmasked image, or an error for an invalid group.
+    pub fn mask_boundary(&self, image_id: u64) -> Result<Option<&DrawingObject>, MaskGroupError> {
+        let image = self
+            .canvas
+            .get_shape(image_id)
+            .ok_or(MaskGroupError::InvalidImage)?;
+        let Shape::RasterImage(raster) = &image.shape else {
+            return Err(MaskGroupError::InvalidImage);
+        };
+        if !raster.mask_group {
+            return Ok(None);
+        }
+        let group = image.group_id.ok_or(MaskGroupError::InvalidBoundary)?;
+        let mut boundaries = self
+            .canvas
+            .shapes()
+            .filter(|obj| obj.group_id == Some(group) && is_mask_boundary(&obj.shape));
+        match (boundaries.next(), boundaries.next()) {
+            (Some(boundary), None) => Ok(Some(boundary)),
+            _ => Err(MaskGroupError::InvalidBoundary),
+        }
+    }
+
+    /// Groups a selected raster image and supported boundary as a mask.
+    ///
+    /// The original objects are retained and the mask is preserved when
+    /// saving a project.
+    ///
+    /// # Returns
+    /// The new group ID, or an error if the selection cannot form a mask group.
+    pub fn create_mask_group(&mut self) -> Result<u64, CreateMaskGroupError> {
+        let (image, boundary) = self.mask_group_selection()?;
+        let image = image.clone();
+        let image_id = image.id;
+        let boundary_id = boundary.id;
+        let mut masked_image = image.clone();
+        if let Shape::RasterImage(raster) = &mut masked_image.shape {
+            raster.mask_group = true;
+        }
+        let group_id = self.canvas.generate_id();
+        self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+            commands: vec![
+                DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: image.id,
+                    old_state: image,
+                    new_state: masked_image,
+                }),
+                DesignerCommand::GroupShapes(GroupShapes {
+                    ids: vec![image_id, boundary_id],
+                    group_id,
+                }),
+            ],
+            name: "Create Mask Group".to_string(),
+        }));
+        Ok(group_id)
     }
 
     /// Ungroups the selected shapes.
@@ -458,7 +604,28 @@ impl DesignerState {
         }
 
         let mut commands = Vec::new();
-        for (gid, ids) in group_map {
+        for (gid, mut ids) in group_map {
+            let masked_image = self.canvas.shapes().find(|obj| {
+                obj.group_id == Some(gid)
+                    && matches!(&obj.shape, Shape::RasterImage(raster) if raster.mask_group)
+            });
+            if let Some(image) = masked_image {
+                let mut unmasked_image = image.clone();
+                if let Shape::RasterImage(raster) = &mut unmasked_image.shape {
+                    raster.mask_group = false;
+                }
+                commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: image.id,
+                    old_state: image.clone(),
+                    new_state: unmasked_image,
+                }));
+                ids = self
+                    .canvas
+                    .shapes()
+                    .filter(|obj| obj.group_id == Some(gid))
+                    .map(|obj| obj.id)
+                    .collect();
+            }
             commands.push(DesignerCommand::UngroupShapes(UngroupShapes {
                 ids,
                 group_id: gid,
@@ -643,16 +810,16 @@ impl DesignerState {
     }
 
     fn perform_boolean_op(&mut self, op: BooleanOp, name: &str) {
+        if !self.can_perform_boolean_op() {
+            tracing::warn!("Boolean operation requires at least two non-raster shapes");
+            return;
+        }
         let selected: Vec<_> = self
             .canvas
             .shapes()
             .filter(|s| s.selected)
             .cloned()
             .collect();
-
-        if selected.len() < 2 {
-            return;
-        }
 
         let mut result_shape = selected[0].shape.clone();
 

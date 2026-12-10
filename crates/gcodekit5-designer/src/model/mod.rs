@@ -90,6 +90,9 @@ pub struct RasterImage {
     pub original_path: Option<std::path::PathBuf>,
     #[serde(skip)]
     pub image_data: Vec<u8>,
+    /// Marks a raster and its grouped boundary as a mask group.
+    #[serde(default)]
+    pub mask_group: bool,
     pub feed_rate: f64,   // mm/s
     pub travel_rate: f64, // mm/s
     pub min_power: f64,   // %
@@ -111,6 +114,7 @@ impl Default for RasterImage {
             height_mm: 100.0,
             rotation: 0.0,
             image_data: Vec::new(),
+            mask_group: false,
             original_path: None,
             feed_rate: 5000.0,
             travel_rate: 8000.0,

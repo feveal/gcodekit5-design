@@ -171,6 +171,9 @@ pub struct ShapeData {
     pub lock_aspect_ratio: bool,
     #[serde(default)]
     pub original_path: Option<String>,
+    /// Marks a raster image's group as a clipping mask; absent in older designs.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mask_group: bool,
     #[serde(default = "default_true")]
     pub use_global_laser: bool,
     #[serde(default)]
@@ -696,6 +699,7 @@ impl DesignFile {
             chamfer: obj.chamfer,
             lock_aspect_ratio: obj.lock_aspect_ratio,
             original_path,
+            mask_group: matches!(&obj.shape, Shape::RasterImage(raster) if raster.mask_group),
             use_global_laser: obj.use_global_laser,
             // ========== PARÁMETROS LÁSER ==========
             feed_rate,
@@ -914,6 +918,7 @@ impl DesignFile {
                 raster.dithering = data.dithering.clone();
                 raster.halftone_threshold = data.halftone_threshold;
                 raster.rotation = data.rotation;
+                raster.mask_group = data.mask_group;
 
                 Shape::RasterImage(raster)
             }

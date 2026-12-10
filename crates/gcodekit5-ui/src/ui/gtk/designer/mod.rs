@@ -74,6 +74,81 @@ fn linearize_generated_gcode(
     )
 }
 
+fn generate_with_valid_masks(canvas: &DesignerCanvas, proceed: impl FnOnce() + 'static) {
+    let invalid_mask = {
+        let state = canvas.state.borrow();
+        let selected = state.selected_count();
+        let primary = state.canvas.selection_manager.selected_id();
+        state.canvas.shapes().find_map(|obj| {
+            let included = selected == 0
+                || obj.selected
+                || primary == Some(obj.id)
+                || obj.group_id.is_some_and(|group| {
+                    state
+                        .canvas
+                        .shapes()
+                        .any(|member| member.group_id == Some(group) && member.selected)
+                });
+            if let Shape::RasterImage(image) = &obj.shape
+                && included
+                && image.mask_group
+            {
+                let width = image.width_mm as f32;
+                let height = image.height_mm as f32;
+                let ppi = image.ppi as f32;
+                let pixel_width = width * (ppi / 25.4);
+                let pixel_height = height * (ppi / 25.4);
+                if width <= 0.0
+                    || height <= 0.0
+                    || ppi <= 0.0
+                    || !pixel_width.is_finite()
+                    || !pixel_height.is_finite()
+                    || pixel_width < 1.0
+                    || pixel_height < 1.0
+                    || !((image.center.x - image.width_mm / 2.0) as f32).is_finite()
+                    || !((image.center.y - image.height_mm / 2.0) as f32).is_finite()
+                {
+                    return Some((
+                        obj.id,
+                        "Invalid image size, position, or resolution".to_string(),
+                    ));
+                }
+                if let Err(error) = image::load_from_memory(&image.image_data) {
+                    return Some((obj.id, format!("Cannot load image: {error}")));
+                }
+                match state.mask_boundary(obj.id) {
+                    Ok(Some(boundary)) => image_engraver::ImageEngraver::validate_mask(
+                        &boundary.get_effective_shape(),
+                    )
+                    .err()
+                    .map(|error| (obj.id, error.to_string())),
+                    Ok(None) => Some((obj.id, "Mask boundary is missing".to_string())),
+                    Err(error) => Some((obj.id, format!("{error:?}"))),
+                }
+            } else {
+                None
+            }
+        })
+    };
+    if let Some((id, error)) = invalid_mask {
+        tracing::error!(
+            shape_id = id,
+            %error,
+            "Cannot generate G-code for invalid mask"
+        );
+        let parent = crate::ui::gtk::file_dialog::parent_window(&canvas.widget);
+        crate::ui::gtk::common::dialog::show_warning(
+            &t!("Invalid image mask"),
+            &t!(
+                "The image or its mask is invalid, or the boundary has unsupported curved modifiers. Re-import the image or ungroup and edit the boundary before trying again."
+            ),
+            parent.as_ref(),
+        );
+    } else {
+        proceed();
+    }
+}
+
 // Complex type due to GTK widget and callback fields.
 #[allow(clippy::type_complexity)]
 pub struct DesignerView {
@@ -315,22 +390,60 @@ impl DesignerView {
                 let canvas_for_bar = canvas.clone();
                 btn.connect_clicked(move |_| action(&canvas_for_bar));
                 boolean_bar.append(&btn);
-                bar_buttons.push((btn.downgrade(), min_selected));
+                bar_buttons.push((btn.downgrade(), min_selected, group_index == 0));
             }
         }
+        let separator = gtk4::Separator::new(Orientation::Vertical);
+        separator.set_margin_start(6);
+        separator.set_margin_end(6);
+        boolean_bar.append(&separator);
+        let mask_image = gtk4::Image::from_resource("/com/gcodekit5/icons/mask.svg");
+        mask_image.set_pixel_size(28);
+        let mask_button = gtk4::Button::new();
+        mask_button.set_child(Some(&mask_image));
+        mask_button.set_tooltip_text(Some(&t!("Create image mask")));
+        mask_button.add_css_class("flat");
+        mask_button.add_css_class("mask-group-button");
+        mask_button.set_sensitive(false);
+        let mask_canvas = canvas.clone();
+        let mask_status = status_label_osd.clone();
+        mask_button.connect_clicked(move |_| {
+            let result = mask_canvas.state.borrow_mut().create_mask_group();
+            match result {
+                Ok(_) => {
+                    mask_canvas.notify_model_changed();
+                    mask_status.set_text(&t!("Image mask created"));
+                }
+                Err(error) => {
+                    tracing::warn!(?error, "Cannot create mask group");
+                    mask_status.set_text(&t!("Cannot create mask group from this selection"));
+                }
+            }
+        });
+        boolean_bar.append(&mask_button);
+        let weak_mask_button = mask_button.downgrade();
         overlay.add_overlay(&boolean_bar);
 
         let bar_state = state.clone();
         gtk4::glib::timeout_add_local(std::time::Duration::from_millis(150), move || {
-            let selected = bar_state.borrow().selected_count();
+            let state = bar_state.borrow();
+            let selected = state.selected_count();
+            let can_boolean = state.can_perform_boolean_op();
             let mut alive = false;
-            for (weak, min_selected) in &bar_buttons {
+            for (weak, min_selected, is_boolean) in &bar_buttons {
                 if let Some(btn) = weak.upgrade() {
                     alive = true;
-                    let enabled = selected >= *min_selected;
+                    let enabled = selected >= *min_selected && (!is_boolean || can_boolean);
                     if btn.is_sensitive() != enabled {
                         btn.set_sensitive(enabled);
                     }
+                }
+            }
+            if let Some(btn) = weak_mask_button.upgrade() {
+                alive = true;
+                let enabled = state.can_create_mask_group();
+                if btn.is_sensitive() != enabled {
+                    btn.set_sensitive(enabled);
                 }
             }
             if alive {
@@ -746,7 +859,7 @@ impl DesignerView {
         let status_label_gen = status_label.clone();
         let settings_for_limits = settings_controller.persistence.clone();
 
-        toolbox.connect_generate_clicked(move || {
+        let generate_gcode = Rc::new(move || {
             let mut state = canvas_gen.state.borrow_mut();
 
             // Check if there is a selected image
@@ -754,7 +867,9 @@ impl DesignerView {
                 let selected = state.canvas.selection_manager.selected_id();
                 if let Some(id) = selected {
                     if let Some(obj) = state.canvas.get_shape(id) {
-                        if let Shape::RasterImage(ref img) = obj.shape {
+                        if let Shape::RasterImage(ref img) = obj.shape
+                            && !img.mask_group
+                        {
                             Some(img.clone())
                         } else {
                             None
@@ -807,15 +922,13 @@ impl DesignerView {
                         Ok(gcode) => {
                             match linearize_generated_gcode(&gcode, Some(&settings_for_limits)) {
                                 Ok(gcode) => {
-                                    status_label_gen
-                                        .set_text(&t!("G-Code generated for image"));
+                                    status_label_gen.set_text(&t!("G-Code generated for image"));
                                     if let Some(callback) = on_gen.borrow().as_ref() {
                                         callback(gcode);
                                     }
                                 }
                                 Err(reason) => {
-                                    status_label_gen
-                                        .set_text(&t!("G-code processing failed"));
+                                    status_label_gen.set_text(&t!("G-code processing failed"));
                                     let parent = crate::ui::gtk::file_dialog::parent_window(
                                         &canvas_gen.widget,
                                     );
@@ -853,8 +966,7 @@ impl DesignerView {
                 {
                     drop(state);
 
-                    status_label_gen
-                        .set_text(&t!("G-code blocked: objects at/above Safe Z"));
+                    status_label_gen.set_text(&t!("G-code blocked: objects at/above Safe Z"));
 
                     let parent = crate::ui::gtk::file_dialog::parent_window(&canvas_gen.widget);
                     crate::ui::gtk::common::dialog::show_warning(
@@ -906,7 +1018,9 @@ impl DesignerView {
                     let parent = crate::ui::gtk::file_dialog::parent_window(&canvas_gen.widget);
                     crate::ui::gtk::common::dialog::show_warning(
                         &t!("Out of limits warning"),
-                        &t!("The generated G-code contains coordinates outside the machine working area (Negative values). Review the path before sending it to the machine."),
+                        &t!(
+                            "The generated G-code contains coordinates outside the machine working area. Review the path before sending it to the machine."
+                        ),
                         parent.as_ref(),
                     );
                 }
@@ -915,8 +1029,7 @@ impl DesignerView {
                     Ok(gcode) => gcode,
                     Err(reason) => {
                         status_label_gen.set_text(&t!("G-code processing failed"));
-                        let parent =
-                            crate::ui::gtk::file_dialog::parent_window(&canvas_gen.widget);
+                        let parent = crate::ui::gtk::file_dialog::parent_window(&canvas_gen.widget);
                         crate::ui::gtk::common::dialog::show_warning(
                             &t!("G-code processing failed"),
                             &reason,
@@ -932,6 +1045,11 @@ impl DesignerView {
                     callback(gcode);
                 }
             }
+        });
+        let canvas_for_gcode_confirmation = canvas.clone();
+        toolbox.connect_generate_clicked(move || {
+            let generate_gcode = generate_gcode.clone();
+            generate_with_valid_masks(&canvas_for_gcode_confirmation, move || generate_gcode());
         });
 
         // Connect fast shape gallery to insert shapes

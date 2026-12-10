@@ -12,7 +12,7 @@ use crate::model::{DesignShade, DesignerShape};
 const FLATTEN_TOLERANCE_MM: f32 = 0.01;
 
 /// A closed polygon ring as `(x, y)` points in design space.
-type Ring = Vec<(f64, f64)>;
+pub(super) type Ring = Vec<(f64, f64)>;
 
 /// Flattens the shade boundary into rings, applying its render-time rotation.
 fn boundary_rings(shade: &DesignShade) -> Vec<Ring> {
@@ -49,7 +49,7 @@ fn boundary_rings(shade: &DesignShade) -> Vec<Ring> {
 
 /// Returns the sorted even-odd fill spans `(start, end)` along the scan axis at
 /// scan coordinate `across`. Points are `(along, across)` pairs.
-fn scan_spans(rings: &[Ring], across: f64) -> Vec<(f64, f64)> {
+pub(super) fn scan_spans(rings: &[Ring], across: f64) -> Vec<(f64, f64)> {
     let mut crossings: Vec<f64> = Vec::new();
     for ring in rings {
         for (i, &(a0, b0)) in ring.iter().enumerate() {

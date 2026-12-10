@@ -4,11 +4,18 @@ The Designer has two distinct working modes: "2D Laser" and "3D CNC." You can ac
 
 In 2D Laser mode, the Z-coordinate does not exist and is therefore disabled. This mode is primarily used for laser engraving and cutting. Within it, you can create and edit objects using built-in tools, or import vector designs such as DXF and SVG files. You can also import images (JPG, PNG, TIFF, etc.) for engraving purposes. 
 
-<img src="../../help_images/designer.png" alt="Designer" width="700">
+        Laser Mode                    CNC Mode
+  <img src="../../help_images/modes.png" alt="Laser Mode and CNC" width="300">
+
+  <img src="../../help_images/designer.png" alt="Designerr" width="700">
+  
+- Depending on the selected mode, certain functions may be enabled or disabled; for example, in 3D CNC mode, raster images cannot be imported. In Laser mode, the Z-coordinate is not enabled (as the laser does not have a Z-axis). Similarly, the "Raw Material Setup" icon is also disabled.
 
 ## Tools
 
 The selection and drawing tool panel is located in the top-left corner. These tools allow you to create rectangles, circles, lines, ellipses, triangles, polygons, polylines (open or closed), and text. Each of these shapes has its own specific properties, which can be adjusted in the "Inspector" panel on the right.
+
+<img src="../../help_images/tools.png" alt="Tools" width="180">
 
 ## Key Tool Functions
 - Draw primitives (rectangles, circles, lines, ellipses, polylines, triangles, polygons)
@@ -19,10 +26,21 @@ The selection and drawing tool panel is located in the top-left corner. These to
 - Define parameters for each vector object individually via its properties
 - Reorder objects in the "Objects" panel (this order is used when generating G-code)
 - Import DXF and SVG files
-- "Out of Bounds" warning If any point falls outside the work area, an "Out of Bounds" warning will appear in the G-code, prompting the user to decide how to proceed.
 - Export to G-code or SVG.
 - Generate a "frame" for material positioning on the machine.
 - Generate the final G-code. Upon generation, the interface automatically switches to the "Visualizer" tab, allowing you to verify the result before starting the job.
+- Certain features, such as rounding the corners of an object, are only available for paths. If you wish, you can use the context menu to convert an object—such as text—into a path, thereby enabling offset operations and other functions exclusive to paths.
+
+- Example: Convert text to a path.
+
+<img src="../../help_images/text_to_path.png" alt="Texto a Path" width="500">
+
+- Example: Mismatch not maintaining the original or maintaining the original
+
+<img src="../../help_images/offset.png" alt="Desfase" width="500">
+
+## Warnings
+- Out-of-Bounds Warning. If any point falls outside the work area, a dialog box indicating "Out of Bounds" will appear, allowing the user to decide how to proceed. A message is also added to the beginning of the G-code.
 
 ## Library
 
@@ -108,6 +126,33 @@ The objects panel displays a list of objects, including:
 
 <img src="../../help_images/cam3" width="300">
 
+## Boolean Operations, Mirror, Object Alignment, and Raster Mask
+
+<img src="../../help_images/operations" width="500">
+
+- **These icons are enabled or disabled based on your selection.**
+
+- When multiple objects are selected, you can perform Boolean operations—such as Union, Difference, and Intersection—between the shapes.
+- Symmetry operations (flipping) can be applied to one or more objects, either vertically or horizontally.
+- Multiple objects can be aligned to the left, right, top, or bottom, or centered both vertically and horizontally.
+- The mask toolbar button groups one ungrouped image with an ungrouped circle, ellipse,
+rectangle, triangle, polygon or closed straight-line polyline. Open polylines and
+curved paths cannot be used as masks.
+- The canvas and laser G-code clip the image; the boundary is not engraved separately.
+- Ungroup them to restore and edit the original. Curved boundary modifiers and rounded
+rectangles are not supported for engraving. Saving preserves the mask relationship;
+the original image file must remain available when reopening the project.
+- Projects saved before mask persistence require the mask to be recreated once.
+
+  <img src="../../help_images/mask1" width="300">
+  
+  <img src="../../help_images/mask2" width="300">
+  
+- Selecting the mask group shows the image's laser engraving settings.
+Masked scans use 0.01 mm coordinates and modal moves; mask edges are rounded inward.
+- The 2.5 mm laser-off overscan may extend beyond the image; configured machine limits
+are checked for these moves.
+
 ## Context menu
 
 - Right-clicking while an object is selected displays a series of object manipulation options, such as:
@@ -116,8 +161,6 @@ The objects panel displays a list of objects, including:
 - Cut
 - Copy
 - Delete
-- Mirror (X-axis)
-- Mirror (Y-axis)
 - Array
 - Rotate
 ### If it is a Path
@@ -126,10 +169,7 @@ The objects panel displays a list of objects, including:
 - Convert to rectangle
 
 ### When two objects are selected (in addition to the above) -->>
-- Union
-- Difference
-- Intersection
-- Align
+
 - Convert to Path
 
 ### Splitting a Path
