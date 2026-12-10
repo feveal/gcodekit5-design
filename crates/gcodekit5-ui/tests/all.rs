@@ -4,6 +4,8 @@
 //! links one test binary instead of one per file. Run one file with
 //! `cargo nextest run -p gcodekit5-ui -E 'test(<module>::)'`.
 
+#![allow(clippy::unwrap_used)]
+
 /// Binary-wide lock for tests that touch process-global state.
 pub fn global_env_mutex() -> &'static std::sync::Mutex<()> {
     static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();

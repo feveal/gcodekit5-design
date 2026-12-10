@@ -624,8 +624,10 @@ fn offset_open_points(points: &[Point], distance: f64) -> Vec<Point> {
     }
 
     // Último punto
-    let last_n = normals.last().unwrap();
-    let last_p = points.last().unwrap();
+    let (Some(last_n), Some(last_p)) = (normals.last(), points.last()) else {
+        return points.to_vec();
+    };
+
     out.push(Point::new(
         last_p.x + last_n.0 * distance,
         last_p.y + last_n.1 * distance,

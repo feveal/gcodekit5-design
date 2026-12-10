@@ -1,7 +1,5 @@
 //! Regression tests for masked raster engraving and mask group toolpaths.
 
-#![allow(clippy::unwrap_used)]
-
 use gcodekit5_designer::DesignerState;
 use gcodekit5_designer::engraving::{
     EngravingParams, HalftoneMethod, ImageEngraver, ScanDirection,
