@@ -12,9 +12,12 @@ GCodeKit5 is a Rust-based CNC machine controller providing a modern alternative 
 
 <img src="crates/gcodekit5-ui/resources/help_images/designer.png" alt="Designer" width="800">
 
-## What's new in 1.0.1
+## What's new in 1.0.1 
+- **Raster masking in Designer** Create a clipping mask for an image
 - **Shade object:** Right-click a closed path and choose `Shade` to create an independent filled area with its own feed, travel rate, power, PPI (254 PPI = 0.1 mm spacing) and scan direction. In Laser 2D it is engraved as a scan-line fill that respects interior holes.
 - **Smarter selection:** A click selects the smallest object under the pointer, so paths nested inside larger ones can be picked directly.
+- **Designer operations bar:** New toolbar with Boolean operations, symmetries, alignment, and masking
+- **Convert text to a path** Convert text into a path to apply various operations
 
 ## What's new in 1.0.0
 - **Path editing:** Divide a path at an existing vertex or join selected paths at matching endpoints within 0.1 mm. Both operations support undo and redo.

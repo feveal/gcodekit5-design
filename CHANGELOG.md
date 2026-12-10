@@ -6,8 +6,10 @@
 - **Shade Engraving properties:** Feed rate, travel rate, power, PPI and scan direction, edited with undo support. Shades are saved and loaded with the design file.
 - **Translations:** New shade strings in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
 - **Designer offset "Keep original":** New check in Geometry Operations. When enabled and an offset is set, both the original shape and the offset shape are drawn and cut, so the canvas always matches the G-code. Disabled (default) keeps the previous behavior of showing only the offset shape. Undoable, saved with the design file, translated in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
-
+- **Convert text to a path** Convert text into a path to apply various operations.
 - **Designer operations bar:** New icon bar at the top left of the Designer canvas with Union, Difference and Intersection (enabled with 2+ selected shapes), Mirror Horizontal and Mirror Vertical (1+ selected), and Align Left/Right/Top/Bottom, Center Vertically and Center Horizontally (2+ selected). Translated in `es`, `de`, `fr`, `it`, `pt` and `gcodekit5.pot`.
+
+- **Raster masking in Designer** An option has been added to create a mask for a raster image using drawing tools. Circles, rectangles, polygons, triangles, and closed polylines, when placed over an image, create a crop of that image.
 
 - **Modifications added to the Designer help**
 
