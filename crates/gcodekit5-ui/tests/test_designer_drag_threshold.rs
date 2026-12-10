@@ -1,5 +1,7 @@
 //! Tests selection drag thresholds through the canvas gesture handlers.
 
+#![allow(clippy::unwrap_used)]
+
 use gcodekit5_core::shared;
 use gcodekit5_designer::DesignerState;
 use gcodekit5_designer::model::DesignerShape;

@@ -1,5 +1,7 @@
 //! Regression tests for designer shortcuts after focus leaves the canvas.
 
+#![allow(clippy::unwrap_used)]
+
 use std::rc::Rc;
 
 use gcodekit5_core::shared;

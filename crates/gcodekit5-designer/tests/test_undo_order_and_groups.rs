@@ -1,6 +1,8 @@
 //! Undo/redo regression tests for draw order, group membership, multi-shape
 //! transactions and property setters that previously bypassed the undo stack.
 
+#![allow(clippy::unwrap_used)]
+
 use gcodekit5_designer::DesignerState;
 use gcodekit5_designer::commands::{DesignerCommand, RemoveShape};
 use gcodekit5_designer::model::{DesignRectangle, DesignerShape, Shape};
