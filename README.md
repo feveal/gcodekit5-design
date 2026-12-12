@@ -8,7 +8,8 @@ A modern, cross-platform G-Code sender for Laser and CNC machine controller writ
 
 ## Overview
 
-GCodeKit5 is a Rust-based CNC machine controller providing a modern alternative to Universal G-Code Sender. It supports multiple controller firmware types including GRBL, grblHAL, TinyG, g2core, Smoothieware, and FluidNC through a unified, intuitive interface built with the GTK4 UI framework.
+GCodeKit5 is a Rust-based Laser and CNC machine controller providing a modern alternative to Universal G-Code Sender. It supports multiple controller firmware types including GRBL, Repetier, grblHAL, TinyG, g2core, Smoothieware, and FluidNC through a unified, intuitive interface built with the GTK4 UI framework.
+The designer provides tools for drawing and managing vector and raster objects, based on the selected machine mode—2D or 3D—for engraving, laser cutting, and CNC machining.
 
 <img src="crates/gcodekit5-ui/resources/help_images/designer.png" alt="Designer" width="800">
 
@@ -18,6 +19,7 @@ GCodeKit5 is a Rust-based CNC machine controller providing a modern alternative 
 - **Smarter selection:** A click selects the smallest object under the pointer, so paths nested inside larger ones can be picked directly.
 - **Designer operations bar:** New toolbar with Boolean operations, symmetries, alignment, and masking
 - **Convert text to a path** Convert text into a path to apply various operations
+- **Visibility control for objects** in the designer and during G-code generation
 
 ## What's new in 1.0.0
 - **Path editing:** Divide a path at an existing vertex or join selected paths at matching endpoints within 0.1 mm. Both operations support undo and redo.
