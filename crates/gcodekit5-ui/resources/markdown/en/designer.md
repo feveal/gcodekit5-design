@@ -87,12 +87,13 @@ When an object is selected, its properties appear in the right-hand side panel:
 
 <img src="../../help_images/order_objects_1.png" width="300">
 
-The objects panel displays a list of objects, including:
-<li> Order number</li>
+- The objects panel displays a list of objects, including:
+<li> Object visibility (Yes/No). G-code is not generated for hidden objects.</li>
+<li> Order number (editable, allowing you to reorder objects)</li>
 <li> Object type (Rectangle, Circle, Path, etc.) and ID number</li>
-<li> Object name</li>
-<li> The order number is editable and is used to organize the objects so that, when the G-code is generated, the objects are processed in that order.</li>
-<li> The name is also editable, allowing for easy identification of the objects.</li>
+<li> Object name (editable by user)</li>
+<li> The order number is used for G-code generation; objects will also be processed in this sequence</li>
+<li> Group name: When a group is created, a "Gxxx" identifier appears on all objects belonging to that group</li>
 
 <img src="../../help_images/order_objects_2" width="300">
 

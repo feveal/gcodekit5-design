@@ -89,7 +89,7 @@ impl DesignerState {
         let mut violating_count = 0usize;
         let mut max_start_z = f64::NEG_INFINITY;
 
-        for shape in self.canvas.shape_store.iter() {
+        for shape in self.canvas.shape_store.iter().filter(|shape| shape.visible) {
             let start_z = self.effective_cnc_start_depth_from_shape(shape);
             if start_z >= safe_z {
                 violating_count += 1;
@@ -248,6 +248,9 @@ impl DesignerState {
             let Some(shape_obj) = self.canvas.shape_store.get(shape_id) else {
                 continue;
             };
+            if !shape_obj.visible {
+                continue;
+            }
             if super::shapes::is_mask_boundary(&shape_obj.shape)
                 && shape_obj.group_id.is_some_and(|group_id| {
                     self.canvas.shapes().any(|obj| {
@@ -909,7 +912,7 @@ impl DesignerState {
         gcode.push_str(&gcode_gen.generate_footer());
 
         self.generated_gcode = gcode.clone();
-        self.gcode_generated = self.canvas.shape_count() > 0;
+        self.gcode_generated = self.canvas.shapes().any(|shape| shape.visible);
         (gcode, has_violation)
     }
 

@@ -868,6 +868,7 @@ impl DesignerView {
                 if let Some(id) = selected {
                     if let Some(obj) = state.canvas.get_shape(id) {
                         if let Shape::RasterImage(ref img) = obj.shape
+                            && obj.visible
                             && !img.mask_group
                         {
                             Some(img.clone())

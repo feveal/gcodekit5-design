@@ -1994,7 +1994,8 @@ See [FIRMWARE_CAPABILITIES_DATABASE.md](docs/FIRMWARE_CAPABILITIES_DATABASE.md) 
 ## Designer object visibility
 
 - The Objects panel provides a per-object eye button. Visibility is persisted
-  with the design and affects the canvas, not toolpath or G-code generation.
+  with the design; hidden objects are excluded from G-code generation. Canvas
+  toolpath previews can still include hidden objects.
 - Designs without visibility data open with all objects visible.
 
 ## Designer UI Updates (November 2025)

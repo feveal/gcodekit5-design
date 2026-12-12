@@ -85,12 +85,13 @@ Pulsando el icono "Configuración de herramienta" se abre la ventana para la con
 ## Panel de Objetos
 
   <img src="../../help_images/order_objects_1.png" width="300">
-      En el panel de objetos aparece la lista de objetos con:
-        <li> Número de orden</li>Láser 2D
+      - En el panel de objetos aparece la lista de objetos con:
+        <li> Visibilidad del objeto Si/No. No se genera Gcode de los objetos ocultos</li>
+        <li> Número de orden. Editable para reordenar los objetos</li>
         <li> Tipo de objeto (Rectángulo, Circulo, Path, etc.) e identificación #</li>
-        <li> Nombre del Objeto</li>
-        <li> El número de orden es editable y sirve para organizar los objetos para que al generar el G-code, los objetos se ejecuten es ese orden.</li>
-        <li> El Nombre también es editable, de modo que se puedan identificar los objetos convenientemente</li>
+        <li> Nombre del Objeto. Editable por el usuario</li>
+        <li> El número de orden se utiliza para la generación del Gcode. Los objetos se ejecutarán también en ese orden</li>
+        <li> Nombre de grupo. Cuando se crea un grupo, aparece un identificador Gxxx en todos los objetos que forman parte de ese grupo</li>
 
   <img src="../../help_images/order_objects_2" width="300">
   <li> </li>

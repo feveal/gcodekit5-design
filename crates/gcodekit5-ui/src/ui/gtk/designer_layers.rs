@@ -615,6 +615,7 @@ impl LayersPanel {
                     button.set_tooltip_text(Some(&tooltip));
                     button.update_property(&[gtk4::accessible::Property::Label(&tooltip)]);
                     state.is_modified = true;
+                    state.gcode_generated = false;
                     visibility_canvas.queue_draw();
                 }
             });

@@ -76,7 +76,8 @@ These operations modify shape geometry without destroying the original:
 
 The Objects panel lists shapes in drawing order. Use the eye button to hide or
 show an individual object on the canvas. Visibility is saved with the design;
-hidden objects remain in generated toolpaths and G-code.
+hidden objects are excluded from generated G-code. The canvas toolpath preview
+can still show hidden objects.
 
 ## Importing Files
 
@@ -100,6 +101,7 @@ Imported geometry is scaled correctly to millimeters.
 | **TIF** | Raster Image |
 
 - Import image and then select it. With the image selected, the Properties Inspector will display its size and position, as well as the engraving settings: speed, laser power, resolution, etc.
+- Raster mask. If an object (rectangle, circle, etc.—a closed polyline) is placed over an image, a mask of the image can be created using the object's outline.
 - Once all properties are configured, click "Frame" to generate the G-code for the rectangle the image will occupy.
 - Then, with the image still selected, click "Generate G-code" button to generate  G-code for the image itself.
 - In Viewer, you will see the image that will be engraved based on the generated G-code. Note that there are two 2.5mm margins on each side if you choose horizontal engraving, or above and below the image if you choose vertical engraving. These are inertial adjustments to increase the engraving speed and ensure continuity. To prevent the laser from going into a negative position, if the image is positioned at X0, Y0, the image will automatically shift an offset of X2.5, Y2.5.

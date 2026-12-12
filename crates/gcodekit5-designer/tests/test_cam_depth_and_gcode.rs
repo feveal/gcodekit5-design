@@ -199,6 +199,57 @@ fn test_designer_cnc_cut_below_stock_bottom_warns() {
     assert!(warn);
 }
 
+#[test]
+fn test_gcode_excludes_hidden_objects_in_both_machine_modes() {
+    for mode in [MachineMode::Cnc3D, MachineMode::Laser2D] {
+        let mut state = DesignerState::new();
+        state.set_machine_mode(mode);
+        let visible = state.canvas.add_rectangle(10.0, 10.0, 10.0, 10.0);
+        let hidden = state.canvas.add_rectangle(150.0, 10.0, 10.0, 10.0);
+        state.canvas.get_shape_mut(hidden).unwrap().visible = false;
+
+        let (gcode, warning) = state.generate_gcode_with_warning_info(Some(limits()));
+        assert!(gcode.contains(&format!("; Shape ID={visible},")), "{gcode}");
+        assert!(!gcode.contains(&format!("; Shape ID={hidden},")), "{gcode}");
+        assert!(!warning, "{gcode}");
+
+        state.canvas.get_shape_mut(visible).unwrap().visible = false;
+        let gcode = state.generate_gcode(None);
+        assert!(!gcode.contains("; Shape ID="), "{gcode}");
+
+        state.canvas.get_shape_mut(hidden).unwrap().visible = true;
+        let gcode = state.generate_gcode(None);
+        assert!(gcode.contains(&format!("; Shape ID={hidden},")), "{gcode}");
+    }
+}
+
+#[test]
+fn test_hidden_selected_object_is_not_generated() {
+    let mut state = DesignerState::new();
+    let visible = state.canvas.add_rectangle(10.0, 10.0, 10.0, 10.0);
+    let hidden = state.canvas.add_rectangle(30.0, 10.0, 10.0, 10.0);
+    state.canvas.get_shape_mut(visible).unwrap().selected = true;
+    let object = state.canvas.get_shape_mut(hidden).unwrap();
+    object.selected = true;
+    object.visible = false;
+
+    let gcode = state.generate_gcode(None);
+    assert!(gcode.contains(&format!("; Shape ID={visible},")), "{gcode}");
+    assert!(!gcode.contains(&format!("; Shape ID={hidden},")), "{gcode}");
+}
+
+#[test]
+fn test_hidden_objects_do_not_block_safe_z_check() {
+    let mut state = DesignerState::new();
+    state.set_machine_mode(MachineMode::Cnc3D);
+    let id = state.canvas.add_rectangle(10.0, 10.0, 10.0, 10.0);
+    let object = state.canvas.get_shape_mut(id).unwrap();
+    object.start_depth = -5.0;
+    assert!(state.safe_z_clearance_violation_summary().is_some());
+    state.canvas.get_shape_mut(id).unwrap().visible = false;
+    assert!(state.safe_z_clearance_violation_summary().is_none());
+}
+
 fn laser_segment(from: Point, to: Point, power: u32) -> ToolpathSegment {
     ToolpathSegment::new(ToolpathSegmentType::LinearMove, from, to, 800.0, power)
 }
