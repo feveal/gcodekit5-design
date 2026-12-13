@@ -133,12 +133,15 @@ fn test_hidden_objects_are_not_hit_or_selected_from_canvas() {
 }
 
 #[test]
-fn test_hidden_object_remains_in_generated_gcode() {
+fn test_hidden_object_is_excluded_from_generated_gcode() {
     let mut state = DesignerState::new();
     let id = state.canvas.add_rectangle(10.0, 10.0, 20.0, 10.0);
     let visible_gcode = state.generate_gcode(None);
+    assert!(visible_gcode.contains("G01"));
+
     state.canvas.get_shape_mut(id).unwrap().visible = false;
     let hidden_gcode = state.generate_gcode(None);
-    assert_eq!(hidden_gcode, visible_gcode);
-    assert!(hidden_gcode.contains("G1"));
+    assert_ne!(hidden_gcode, visible_gcode);
+    assert!(!hidden_gcode.contains("Shape ID=1"));
+    assert!(!hidden_gcode.contains("G01"));
 }
