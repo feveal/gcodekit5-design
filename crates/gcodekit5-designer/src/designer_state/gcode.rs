@@ -224,10 +224,14 @@ impl DesignerState {
         let mut shape_toolpaths: Vec<(DrawingObject, Vec<crate::Toolpath>, bool)> = Vec::new();
 
         // Obtener el ID del objeto seleccionado (si hay)
-        let mut selected_ids = self
+        // Hidden objects never count as selected: a hidden selection would otherwise
+        // restrict generation to nothing.
+        let mut selected_ids: Vec<u64> = self
             .canvas
-            .selection_manager
-            .selected_ids(&self.canvas.shape_store);
+            .shapes()
+            .filter(|obj| obj.selected && obj.visible)
+            .map(|obj| obj.id)
+            .collect();
         for obj in self.canvas.shapes() {
             if matches!(&obj.shape, crate::model::Shape::RasterImage(image) if image.mask_group)
                 && !selected_ids.contains(&obj.id)

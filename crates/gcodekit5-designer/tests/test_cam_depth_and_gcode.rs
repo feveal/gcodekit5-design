@@ -239,6 +239,22 @@ fn test_hidden_selected_object_is_not_generated() {
 }
 
 #[test]
+fn test_hidden_only_selection_generates_all_visible_objects() {
+    let mut state = DesignerState::new();
+    let first = state.canvas.add_rectangle(10.0, 10.0, 10.0, 10.0);
+    let second = state.canvas.add_rectangle(30.0, 10.0, 10.0, 10.0);
+    let last = state.canvas.add_rectangle(50.0, 10.0, 10.0, 10.0);
+    let object = state.canvas.get_shape_mut(last).unwrap();
+    object.selected = true;
+    object.visible = false;
+
+    let gcode = state.generate_gcode(None);
+    assert!(gcode.contains(&format!("; Shape ID={first},")), "{gcode}");
+    assert!(gcode.contains(&format!("; Shape ID={second},")), "{gcode}");
+    assert!(!gcode.contains(&format!("; Shape ID={last},")), "{gcode}");
+}
+
+#[test]
 fn test_hidden_objects_do_not_block_safe_z_check() {
     let mut state = DesignerState::new();
     state.set_machine_mode(MachineMode::Cnc3D);
