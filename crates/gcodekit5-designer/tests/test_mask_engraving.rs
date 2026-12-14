@@ -14,6 +14,132 @@ use lyon::math::point;
 use lyon::path::Path;
 use std::io::Cursor;
 
+fn encode_image(image: GrayImage) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    DynamicImage::ImageLuma8(image)
+        .write_to(&mut bytes, ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+#[test]
+fn test_raster_mirror_matches_reflected_pixels_and_undo() {
+    let pixels = GrayImage::from_raw(3, 2, vec![0, 40, 100, 160, 210, 255]).unwrap();
+    let scratch = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/temp");
+    std::fs::create_dir_all(&scratch).unwrap();
+    let dir = tempfile::tempdir_in(scratch).unwrap();
+    let image_path = dir.path().join("asymmetric.png");
+    std::fs::write(&image_path, encode_image(pixels.clone())).unwrap();
+    for horizontal in [true, false] {
+        let mut state = DesignerState::new();
+        let mut raster = RasterImage::new(
+            0,
+            Point::new(10.0, 20.0),
+            3.0,
+            2.0,
+            encode_image(pixels.clone()),
+            Some(image_path.clone()),
+        );
+        raster.ppi = 25.4;
+        let id = state.add_shape_with_undo(Shape::RasterImage(raster));
+        state.canvas.select_shape(id, false);
+        let original = state.generate_gcode(None);
+        if horizontal {
+            state.mirror_selected_x();
+        } else {
+            state.mirror_selected_y();
+        }
+        let mirrored = state.generate_gcode(None);
+        assert_ne!(mirrored, original);
+
+        let obj = state.canvas.get_shape(id).unwrap();
+        let Shape::RasterImage(ref reflected) = obj.shape else {
+            panic!("expected raster");
+        };
+        assert_eq!((reflected.center.x, reflected.center.y), (10.0, 20.0));
+        assert_eq!(
+            (reflected.mirror_x, reflected.mirror_y),
+            (horizontal, !horizontal)
+        );
+        let json = serde_json::to_string(
+            &gcodekit5_designer::serialization::DesignFile::from_drawing_object(obj),
+        )
+        .unwrap();
+        let saved: gcodekit5_designer::serialization::ShapeData =
+            serde_json::from_str(&json).unwrap();
+        let restored =
+            gcodekit5_designer::serialization::DesignFile::to_drawing_object(&saved, 1).unwrap();
+        let Shape::RasterImage(restored) = restored.shape else {
+            panic!("expected raster");
+        };
+        assert_eq!(
+            (restored.mirror_x, restored.mirror_y),
+            (horizontal, !horizontal)
+        );
+        assert!(!restored.image_data.is_empty());
+        let mut reloaded = DesignerState::new();
+        let restored_id = reloaded.add_shape_with_undo(Shape::RasterImage(restored));
+        reloaded.canvas.select_shape(restored_id, false);
+        assert_eq!(mirrored, reloaded.generate_gcode(None));
+
+        let mut reference = DesignerState::new();
+        let mut raster = reflected.clone();
+        raster.mirror_x = false;
+        raster.mirror_y = false;
+        raster.original_path = None;
+        raster.image_data = encode_image(if horizontal {
+            image::imageops::flip_horizontal(&pixels)
+        } else {
+            image::imageops::flip_vertical(&pixels)
+        });
+        let reference_id = reference.add_shape_with_undo(Shape::RasterImage(raster));
+        reference.canvas.select_shape(reference_id, false);
+        assert_eq!(mirrored, reference.generate_gcode(None));
+
+        state.undo();
+        assert_eq!(state.generate_gcode(None), original);
+        state.redo();
+        assert_eq!(state.generate_gcode(None), mirrored);
+        if horizontal {
+            state.mirror_selected_x();
+        } else {
+            state.mirror_selected_y();
+        }
+        assert_eq!(state.generate_gcode(None), original);
+    }
+}
+
+#[test]
+fn test_raster_mirror_selection_position_and_legacy_serialization() {
+    use gcodekit5_designer::serialization::{DesignFile, ShapeData};
+
+    let mut state = DesignerState::new();
+    let id = state.add_shape_with_undo(Shape::RasterImage(RasterImage::new(
+        0,
+        Point::new(3.0, 4.0),
+        2.0,
+        2.0,
+        Vec::new(),
+        None,
+    )));
+    let other =
+        state.add_shape_with_undo(Shape::Rectangle(DesignRectangle::new(9.0, 3.0, 2.0, 2.0)));
+    state.canvas.deselect_all();
+    state.canvas.select_shape(id, false);
+    state.canvas.select_shape(other, true);
+    state.mirror_selected_x();
+    let obj = state.canvas.get_shape(id).unwrap();
+    let Shape::RasterImage(ref raster) = obj.shape else {
+        panic!("expected raster")
+    };
+    assert_eq!((raster.center.x, raster.center.y), (10.0, 4.0));
+    let mut legacy = serde_json::to_value(DesignFile::from_drawing_object(obj)).unwrap();
+    legacy.as_object_mut().unwrap().remove("mirror_x");
+    legacy.as_object_mut().unwrap().remove("mirror_y");
+    let legacy: ShapeData = serde_json::from_value(legacy).unwrap();
+    assert!(!legacy.mirror_x && !legacy.mirror_y);
+}
+
 fn image(width: u32, height: u32, value: u8) -> DynamicImage {
     DynamicImage::ImageLuma8(GrayImage::from_pixel(width, height, Luma([value])))
 }

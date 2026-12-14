@@ -232,6 +232,18 @@ impl DesignerState {
                     old_state,
                     new_state: obj,
                 }));
+            } else if let Shape::RasterImage(raster) = &mut obj.shape {
+                raster.center.x = center_x + (raster.center.x - center_x) * sx;
+                raster.center.y = center_y + (raster.center.y - center_y) * sy;
+                match axis {
+                    MirrorAxis::X => raster.mirror_x = !raster.mirror_x,
+                    MirrorAxis::Y => raster.mirror_y = !raster.mirror_y,
+                }
+                commands.push(DesignerCommand::ChangeProperty(ChangeProperty {
+                    id: obj.id,
+                    old_state,
+                    new_state: obj,
+                }));
             } else {
                 // Para otros tipos de formas, usar el scale genérico
                 let mut new_obj = obj;

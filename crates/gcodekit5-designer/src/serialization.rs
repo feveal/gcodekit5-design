@@ -174,6 +174,12 @@ pub struct ShapeData {
     /// Marks a raster image's group as a clipping mask; absent in older designs.
     #[serde(default, skip_serializing_if = "is_false")]
     pub mask_group: bool,
+    /// Horizontal and vertical raster reflections; absent in older designs.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mirror_x: bool,
+    /// Vertical raster reflection.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mirror_y: bool,
     #[serde(default = "default_true")]
     pub use_global_laser: bool,
     #[serde(default)]
@@ -700,6 +706,8 @@ impl DesignFile {
             lock_aspect_ratio: obj.lock_aspect_ratio,
             original_path,
             mask_group: matches!(&obj.shape, Shape::RasterImage(raster) if raster.mask_group),
+            mirror_x: matches!(&obj.shape, Shape::RasterImage(raster) if raster.mirror_x),
+            mirror_y: matches!(&obj.shape, Shape::RasterImage(raster) if raster.mirror_y),
             use_global_laser: obj.use_global_laser,
             // ========== PARÁMETROS LÁSER ==========
             feed_rate,
@@ -919,6 +927,8 @@ impl DesignFile {
                 raster.halftone_threshold = data.halftone_threshold;
                 raster.rotation = data.rotation;
                 raster.mask_group = data.mask_group;
+                raster.mirror_x = data.mirror_x;
+                raster.mirror_y = data.mirror_y;
 
                 Shape::RasterImage(raster)
             }

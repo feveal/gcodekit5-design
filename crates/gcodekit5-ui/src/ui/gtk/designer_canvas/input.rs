@@ -841,6 +841,16 @@ impl DesignerCanvas {
                             .get_resize_handle_at(canvas_x, canvas_y, &bounds, zoom)
                             .is_some()
                     {
+                        if selected_count == 1 {
+                            let grouped_id = state
+                                .canvas
+                                .shapes()
+                                .find(|s| s.selected && s.visible && s.group_id.is_some())
+                                .map(|s| s.id);
+                            if let Some(id) = grouped_id {
+                                state.canvas.select_shape(id, false);
+                            }
+                        }
                         return;
                     }
                 }
@@ -857,6 +867,14 @@ impl DesignerCanvas {
 
                     // Si está seleccionado y NO hay modificadores, esperamos al "release" para permitir arrastrar
                     if is_selected && !ctrl_pressed && !shift_pressed {
+                        if let Some(group_id) =
+                            state.canvas.get_shape(id).and_then(|obj| obj.group_id)
+                            && state.canvas.shapes().any(|obj| {
+                                obj.visible && obj.group_id == Some(group_id) && !obj.selected
+                            })
+                        {
+                            state.canvas.select_shape(id, false);
+                        }
                         return;
                     }
                 }

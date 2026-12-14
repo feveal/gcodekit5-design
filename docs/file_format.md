@@ -86,6 +86,10 @@ Each shape in the `shapes` array has the following structure:
 | `text` | Text shape | `text_content`, `font_*` |
 | `gear` | Involute gear | `teeth`, `module`, `pressure_angle` |
 | `sprocket` | Roller chain sprocket | `teeth`, `pitch`, `roller_diameter` |
+| `raster_image` | Raster image | `original_path`, `mirror_x`, `mirror_y` |
+
+For raster images, `mirror_x` and `mirror_y` record horizontal and vertical
+reflection respectively. Both default to `false` in older designs.
 
 ### Operation Properties
 

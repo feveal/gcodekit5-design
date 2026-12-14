@@ -298,8 +298,8 @@ impl DesignerState {
 
     /// Creates a shade (filled-area object) from the single selected closed path.
     ///
-    /// The original path is kept; the shade is a new selected object with a copy of
-    /// its boundary and the default raster engraving settings.
+    /// The original path is kept and grouped with the new shade, which has a copy
+    /// of its boundary and the default raster engraving settings.
     ///
     /// # Returns
     /// The new shade ID, or an error if the selection is not one closed path.
@@ -332,15 +332,50 @@ impl DesignerState {
         }
 
         let id = self.canvas.generate_id();
+        let group_id = original
+            .group_id
+            .unwrap_or_else(|| self.canvas.generate_id());
         let mut object = original.clone();
         object.id = id;
         object.name = "Shade".to_string();
         object.shape = Shape::Shade(crate::model::DesignShade::new(path.clone()));
         object.selected = true;
+        object.group_id = None;
 
-        self.push_command(DesignerCommand::AddShape(AddShape {
-            id,
-            object: Some(object),
+        let mut before = self.canvas.shape_store.draw_order().to_vec();
+        let insert_at = before
+            .iter()
+            .rposition(|&member_id| {
+                member_id == original.id
+                    || original.group_id.is_some_and(|group| {
+                        self.canvas
+                            .get_shape(member_id)
+                            .is_some_and(|member| member.group_id == Some(group))
+                    })
+            })
+            .map_or(before.len(), |position| position + 1);
+        before.push(id);
+        let mut after = before.clone();
+        after.pop();
+        after.insert(insert_at, id);
+
+        self.push_command(DesignerCommand::CompositeCommand(CompositeCommand {
+            commands: vec![
+                DesignerCommand::AddShape(AddShape {
+                    id,
+                    object: Some(object),
+                }),
+                DesignerCommand::GroupShapes(GroupShapes {
+                    ids: vec![original.id, id],
+                    group_id,
+                }),
+                DesignerCommand::Reorder(Reorder {
+                    before,
+                    after,
+                    name: "Order Shade".to_string(),
+                }),
+            ],
+            name: "Create Shade".to_string(),
         }));
         self.canvas.select_shape(id, false);
         Ok(id)

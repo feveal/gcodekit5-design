@@ -209,6 +209,57 @@ fn wait_for_canvas_frame() {
 }
 
 #[test]
+fn test_shade_group_moves_after_selecting_shade_in_object_list() {
+    use gcodekit5_designer::model::{DesignPath, Shape};
+
+    let _guard = crate::global_env_lock();
+    if !crate::gtk_available("test_shade_group_moves_after_selecting_shade_in_object_list") {
+        return;
+    }
+    let state = shared(DesignerState::new());
+    let (path_id, shade_id) = {
+        let mut state = state.borrow_mut();
+        let path = DesignPath::from_svg_path("M 0 0 L 100 0 L 100 100 L 0 100 Z").unwrap();
+        let path_id = state.add_shape_with_undo(Shape::Path(path));
+        state.canvas.select_shape(path_id, false);
+        let shade_id = state.create_shade().unwrap();
+        state.canvas.deselect_all();
+        state.canvas.get_shape_mut(shade_id).unwrap().selected = true;
+        state
+            .canvas
+            .selection_manager
+            .set_selected_id(Some(shade_id));
+        state.canvas.set_pan(0.0, 0.0);
+        (path_id, shade_id)
+    };
+    let canvas = DesignerCanvas::new(state.clone(), None, None, None, None);
+    let (click, drag) = gestures(&canvas);
+    let distance = gtk4::Settings::default().unwrap().gtk_dnd_drag_threshold() as f64 + 2.0;
+    press(&click, &drag, 49.49, -50.0);
+    update(&drag, distance, 0.0);
+    end(&drag, distance, 0.0);
+    {
+        let state = state.borrow();
+        let path_bounds = state.canvas.get_shape(path_id).unwrap().shape.bounds();
+        let shade_bounds = state.canvas.get_shape(shade_id).unwrap().shape.bounds();
+        assert_eq!(path_bounds, shade_bounds);
+        assert_eq!(path_bounds.0, distance);
+    }
+
+    {
+        let mut state = state.borrow_mut();
+        state.canvas.deselect_all();
+        state.canvas.get_shape_mut(shade_id).unwrap().selected = true;
+        state
+            .canvas
+            .selection_manager
+            .set_selected_id(Some(shade_id));
+    }
+    press(&click, &drag, distance, 0.0);
+    assert_eq!(state.borrow().canvas.selected_count(), 2);
+}
+
+#[test]
 fn test_small_selection_motion_does_not_snap_or_resize() {
     let _guard = crate::global_env_lock();
     if !crate::gtk_available("test_small_selection_motion_does_not_snap_or_resize") {

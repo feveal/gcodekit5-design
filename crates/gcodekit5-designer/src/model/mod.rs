@@ -90,6 +90,12 @@ pub struct RasterImage {
     pub original_path: Option<std::path::PathBuf>,
     #[serde(skip)]
     pub image_data: Vec<u8>,
+    /// Reflect the image horizontally.
+    #[serde(default)]
+    pub mirror_x: bool,
+    /// Reflect the image vertically.
+    #[serde(default)]
+    pub mirror_y: bool,
     /// Marks a raster and its grouped boundary as a mask group.
     #[serde(default)]
     pub mask_group: bool,
@@ -114,6 +120,8 @@ impl Default for RasterImage {
             height_mm: 100.0,
             rotation: 0.0,
             image_data: Vec::new(),
+            mirror_x: false,
+            mirror_y: false,
             mask_group: false,
             original_path: None,
             feed_rate: 5000.0,

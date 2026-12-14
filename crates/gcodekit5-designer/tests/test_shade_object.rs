@@ -5,7 +5,7 @@
 use gcodekit5_designer::DesignerState;
 use gcodekit5_designer::designer_state::CreateShadeError;
 use gcodekit5_designer::designer_state::MachineMode;
-use gcodekit5_designer::model::{DesignPath, Shape};
+use gcodekit5_designer::model::{DesignPath, DesignerShape, Shape};
 use gcodekit5_designer::serialization::DesignFile;
 
 fn make_path(data: &str) -> DesignPath {
@@ -29,8 +29,70 @@ fn test_shade_create_from_closed_path_keeps_original_and_undoes() {
         state.canvas.get_shape(shade_id).unwrap().shape,
         Shape::Shade(_)
     ));
+    let group = state.canvas.get_shape(path_id).unwrap().group_id.unwrap();
+    assert_eq!(
+        state.canvas.get_shape(shade_id).unwrap().group_id,
+        Some(group)
+    );
+    state.canvas.deselect_all();
+    state.canvas.select_shape(path_id, false);
+    assert_eq!(state.canvas.selected_count(), 2);
+    state.move_selected(5.0, 3.0);
+    assert_eq!(
+        state.canvas.get_shape(path_id).unwrap().shape.bounds(),
+        state.canvas.get_shape(shade_id).unwrap().shape.bounds()
+    );
+    state.undo();
     state.undo();
     assert_eq!(state.canvas.shape_count(), 1);
+    assert_eq!(state.canvas.get_shape(path_id).unwrap().group_id, None);
+    state.redo();
+    assert_eq!(
+        state.canvas.get_shape(path_id).unwrap().group_id,
+        Some(group)
+    );
+    assert_eq!(
+        state.canvas.get_shape(shade_id).unwrap().group_id,
+        Some(group)
+    );
+}
+
+#[test]
+fn test_shade_joins_existing_group_without_splitting_draw_order() {
+    let (mut state, path_id) = state_with_selected_path("M 0 0 L 10 0 L 10 10 L 0 10 Z");
+    let member_id = state.canvas.add_rectangle(20.0, 0.0, 10.0, 10.0);
+    state.canvas.select_shape(member_id, true);
+    state.group_selected();
+    let group = state.canvas.get_shape(path_id).unwrap().group_id.unwrap();
+    let other_id = state.canvas.add_rectangle(40.0, 0.0, 10.0, 10.0);
+    state.canvas.deselect_all();
+    state.canvas.get_shape_mut(path_id).unwrap().selected = true;
+
+    let shade_id = state.create_shade().unwrap();
+    assert_eq!(
+        state.canvas.get_shape(shade_id).unwrap().group_id,
+        Some(group)
+    );
+    assert_eq!(
+        state.canvas.get_shape(member_id).unwrap().group_id,
+        Some(group)
+    );
+    let order = state.canvas.shape_store.draw_order();
+    assert!(
+        order.iter().position(|&id| id == shade_id).unwrap()
+            < order.iter().position(|&id| id == other_id).unwrap()
+    );
+    state.undo();
+    assert_eq!(
+        state.canvas.get_shape(path_id).unwrap().group_id,
+        Some(group)
+    );
+    assert!(state.canvas.get_shape(shade_id).is_none());
+    state.redo();
+    assert_eq!(
+        state.canvas.get_shape(shade_id).unwrap().group_id,
+        Some(group)
+    );
 }
 
 #[test]

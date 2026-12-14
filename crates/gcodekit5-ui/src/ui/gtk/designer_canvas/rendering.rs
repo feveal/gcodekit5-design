@@ -794,8 +794,12 @@ impl DesignerCanvas {
 
                         // Draw the scaled image
                         let _ = cr.save();
-                        cr.translate(x1, y1 + target_h);
-                        cr.scale(target_w / img_w as f64, -target_h / img_h as f64);
+                        let x = if raster.mirror_x { x1 + target_w } else { x1 };
+                        let y = if raster.mirror_y { y1 } else { y1 + target_h };
+                        let sx = if raster.mirror_x { -1.0 } else { 1.0 };
+                        let sy = if raster.mirror_y { 1.0 } else { -1.0 };
+                        cr.translate(x, y);
+                        cr.scale(sx * target_w / img_w as f64, sy * target_h / img_h as f64);
                         let _ = cr.set_source_surface(&surface, 0.0, 0.0);
                         let _ = cr.paint();
                         let _ = cr.restore();
