@@ -10,7 +10,10 @@ use crate::ui::gtk::status_bar::StatusBar;
 use gcodekit5_core::{SharedOption, shared_none};
 use gcodekit5_settings::controller::SettingsController;
 use gtk4::prelude::*;
-use gtk4::{Box, Button, Entry, Label, Orientation, Overlay, PolicyType, ScrolledWindow};
+use gtk4::{
+    Box, Button, Entry, EventControllerKey, Label, Orientation, Overlay, PolicyType,
+    ScrolledWindow, Separator, gdk,
+};
 use libadwaita::StyleManager;
 use sourceview5::prelude::*;
 use sourceview5::{
@@ -336,14 +339,14 @@ impl GcodeEditor {
         let scrolled = ScrolledWindow::builder()
             .hscrollbar_policy(PolicyType::Automatic)
             .vscrollbar_policy(PolicyType::Automatic)
+            .vexpand(true)
             .child(&view)
             .build();
 
-        // Create overlay to hold scrolled window and floating panel
-        let overlay = Overlay::new();
-        overlay.set_child(Some(&scrolled));
+        // Create editor_overlay and the line counter
+        let editor_overlay = Overlay::new();
+        editor_overlay.set_child(Some(&scrolled));
 
-        // Create floating line counter panel (bottom right)
         let line_counter_box = Box::new(Orientation::Horizontal, 4);
         line_counter_box.add_css_class("visualizer-osd");
         line_counter_box.set_halign(gtk4::Align::End);
@@ -354,25 +357,53 @@ impl GcodeEditor {
         let line_counter_label = Label::builder().label("Line 1 / 1").build();
         line_counter_box.append(&line_counter_label);
 
-        overlay.add_overlay(&line_counter_box);
+        editor_overlay.add_overlay(&line_counter_box);
 
-        // --- Search Panel ---
+        // Create search_container (the complete search panel)
         let search_settings = SearchSettings::new();
         let search_context = SearchContext::new(&buffer, Some(&search_settings));
         search_context.set_highlight(true);
 
-        let search_box = Box::new(Orientation::Vertical, 4);
-        search_box.add_css_class("visualizer-osd");
-        search_box.set_halign(gtk4::Align::End);
-        search_box.set_valign(gtk4::Align::Start);
-        search_box.set_margin_top(20);
-        search_box.set_margin_end(20);
+        let search_container = Box::new(Orientation::Vertical, 0);
 
-        // Search Row
+        // Collapsed bar (only 1 line visible by default)
+        let collapsed_bar = Box::new(Orientation::Horizontal, 6);
+        collapsed_bar.set_margin_top(2);
+        collapsed_bar.set_margin_bottom(2);
+        collapsed_bar.set_margin_start(8);
+        collapsed_bar.set_margin_end(8);
+
+        let open_search_btn = Button::builder()
+            .has_frame(false)
+            .hexpand(true)
+            .halign(gtk4::Align::Start)
+            .build();
+        let collapsed_content = Box::new(Orientation::Horizontal, 6);
+        let search_icon = gtk4::Image::from_icon_name("system-search-symbolic");
+        let hint_label = Label::builder()
+            .label(t!("Ctrl+F to search and replace..."))
+            .build();
+        hint_label.add_css_class("dim-label");
+        collapsed_content.append(&search_icon);
+        collapsed_content.append(&hint_label);
+        open_search_btn.set_child(Some(&collapsed_content));
+
+        collapsed_bar.append(&open_search_btn);
+
+        // Expanded panel (Find, Replace, Matches)
+        let search_box = Box::new(Orientation::Vertical, 4);
+        search_box.set_margin_top(6);
+        search_box.set_margin_bottom(6);
+        search_box.set_margin_start(8);
+        search_box.set_margin_end(8);
+        search_box.set_halign(gtk4::Align::Fill);
+        search_box.set_visible(false);
+
+        // Search + Previous/Next + Close
         let search_row = Box::new(Orientation::Horizontal, 4);
         let search_entry = Entry::builder()
             .placeholder_text(t!("Search..."))
-            .width_request(200)
+            .hexpand(true)
             .build();
         let prev_btn = Button::builder()
             .icon_name("go-up-symbolic")
@@ -382,16 +413,21 @@ impl GcodeEditor {
             .icon_name("go-down-symbolic")
             .tooltip_text(t!("Next Match"))
             .build();
+        let close_btn = Button::builder()
+            .icon_name("window-close-symbolic")
+            .tooltip_text(t!("Close Search (Esc)"))
+            .build();
 
         search_row.append(&search_entry);
         search_row.append(&prev_btn);
         search_row.append(&next_btn);
+        search_row.append(&close_btn);
 
-        // Replace Row
+        // Replace
         let replace_row = Box::new(Orientation::Horizontal, 4);
         let replace_entry = Entry::builder()
             .placeholder_text(t!("Replace with ..."))
-            .width_request(200)
+            .hexpand(true)
             .build();
         let replace_btn = Button::builder()
             .icon_name("edit-find-replace-symbolic")
@@ -406,7 +442,7 @@ impl GcodeEditor {
         replace_row.append(&replace_btn);
         replace_row.append(&replace_all_btn);
 
-        // Status Row
+        // Matches
         let status_row = Box::new(Orientation::Horizontal, 4);
         let match_label = Label::builder()
             .label("0 matches")
@@ -418,7 +454,87 @@ impl GcodeEditor {
         search_box.append(&replace_row);
         search_box.append(&status_row);
 
-        overlay.add_overlay(&search_box);
+        search_container.append(&collapsed_bar);
+        search_container.append(&search_box);
+        search_container.append(&Separator::new(Orientation::Horizontal));
+
+        // Logic for opening and closing the search panel
+        let expand_search = {
+            let collapsed_bar = collapsed_bar.clone();
+            let search_box = search_box.clone();
+            let search_entry = search_entry.clone();
+            let search_context = search_context.clone();
+            Rc::new(move || {
+                collapsed_bar.set_visible(false);
+                search_box.set_visible(true);
+                search_context.set_highlight(true);
+                search_entry.grab_focus();
+                search_entry.select_region(0, -1);
+            })
+        };
+
+        let collapse_search = {
+            let collapsed_bar = collapsed_bar.clone();
+            let search_box = search_box.clone();
+            let view = view.clone();
+            let search_context = search_context.clone();
+            Rc::new(move || {
+                search_box.set_visible(false);
+                collapsed_bar.set_visible(true);
+                search_context.set_highlight(false);
+                view.grab_focus();
+            })
+        };
+
+        let expand_clone = expand_search.clone();
+        open_search_btn.connect_clicked(move |_| {
+            expand_clone();
+        });
+
+        let collapse_clone = collapse_search.clone();
+        close_btn.connect_clicked(move |_| {
+            collapse_clone();
+        });
+
+        let view_key_ctrl = EventControllerKey::new();
+        let expand_clone = expand_search.clone();
+        view_key_ctrl.connect_key_pressed(move |_, key, _, state| {
+            if state.contains(gdk::ModifierType::CONTROL_MASK)
+                && (key == gdk::Key::f || key == gdk::Key::F)
+            {
+                expand_clone();
+                return gtk4::glib::Propagation::Stop;
+            }
+            gtk4::glib::Propagation::Proceed
+        });
+        view.add_controller(view_key_ctrl);
+
+        let search_key_ctrl = EventControllerKey::new();
+        let collapse_clone = collapse_search.clone();
+        let expand_clone = expand_search.clone();
+        search_key_ctrl.connect_key_pressed(move |_, key, _, state| {
+            if key == gdk::Key::Escape {
+                collapse_clone();
+                return gtk4::glib::Propagation::Stop;
+            }
+            if state.contains(gdk::ModifierType::CONTROL_MASK)
+                && (key == gdk::Key::f || key == gdk::Key::F)
+            {
+                expand_clone();
+                return gtk4::glib::Propagation::Stop;
+            }
+            gtk4::glib::Propagation::Proceed
+        });
+        search_box.add_controller(search_key_ctrl);
+
+        // Main container and overlay
+        let main_container = Box::new(Orientation::Vertical, 0);
+        main_container.append(&search_container);
+        main_container.append(&editor_overlay);
+
+        let overlay = Overlay::new();
+        overlay.set_child(Some(&main_container));
+        // End Seach container
 
         // Connect Search Entry
         let settings_clone = search_settings.clone();
