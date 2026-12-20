@@ -11,6 +11,126 @@ use glib::translate::IntoGlib;
 use gtk4::gdk::{Key, ModifierType};
 use gtk4::prelude::*;
 
+#[test]
+fn test_designer_sidebar_fits_at_1280_by_800() {
+    if !crate::gtk_available("test_designer_sidebar_fits_at_1280_by_800") {
+        return;
+    }
+
+    let resource_bytes = glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/gcodekit5.gresource"
+    )));
+    let resource = gtk4::gio::Resource::from_data(&resource_bytes).unwrap();
+    gtk4::gio::resources_register(&resource);
+    let provider = gtk4::CssProvider::new();
+    provider.load_from_string(include_str!("../src/ui/gtk/style.css"));
+    gtk4::style_context_add_provider_for_display(
+        &gtk4::gdk::Display::default().unwrap(),
+        &provider,
+        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    let settings = Rc::new(SettingsController::new(
+        shared(SettingsDialog::new()),
+        shared(SettingsPersistence::new()),
+    ));
+    let view = DesignerView::new(None, settings.clone(), None);
+    let sidebar = view.toolbox.widget.parent().expect("sidebar");
+    let controls = sidebar.last_child().expect("view controls");
+    let container = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    let header = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    header.set_height_request(150);
+    container.append(&header);
+    let stack = gtk4::Stack::new();
+    stack.set_vhomogeneous(false);
+    stack.add_named(&view.widget, Some("designer"));
+    let machine = gcodekit5_ui::ui::gtk::machine_control::MachineControlView::new(
+        None, None, None, None, None,
+    );
+    stack.add_named(&machine.widget, Some("machine"));
+    let cam = gcodekit5_ui::ui::gtk::cam_tools::CamToolsView::new(settings, None, |_| {});
+    stack.add_named(cam.widget(), Some("cam"));
+    stack.set_visible_child_name("designer");
+    container.append(&stack);
+    let outer = gtk4::ScrolledWindow::new();
+    outer.set_child(Some(&container));
+    let window = gtk4::Window::builder()
+        .default_width(1280)
+        .default_height(800)
+        .child(&outer)
+        .build();
+    window.present();
+    let context = glib::MainContext::default();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while (controls.height() == 0 || window.height() == 0) && std::time::Instant::now() < deadline {
+        while context.pending() {
+            context.iteration(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let bounds = controls.compute_bounds(&window).expect("controls bounds");
+    let adjustment = outer.vadjustment();
+    let mode_frame = view
+        .toolbox
+        .widget
+        .first_child()
+        .and_downcast::<gtk4::ScrolledWindow>()
+        .and_then(|scroll| scroll.child())
+        .and_downcast::<gtk4::Viewport>()
+        .and_then(|viewport| viewport.child())
+        .and_then(|content| content.last_child())
+        .expect("mode frame");
+    let frame_bounds = mode_frame.compute_bounds(&window).expect("mode bounds");
+    let gap = bounds.y() - (frame_bounds.y() + frame_bounds.height());
+    assert!(bounds.y() + bounds.height() <= window.height() as f32);
+    assert!(adjustment.upper() <= adjustment.page_size());
+    assert!(gap <= 30.0, "unused sidebar space: {gap}px");
+
+    let sidebar_scroll = sidebar
+        .parent()
+        .and_then(|viewport| viewport.parent())
+        .and_downcast::<gtk4::ScrolledWindow>()
+        .expect("sidebar scroller");
+    window.set_default_size(1280, 400);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while window.height() > 400 && std::time::Instant::now() < deadline {
+        while context.pending() {
+            context.iteration(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let sidebar_adjustment = sidebar_scroll.vadjustment();
+    let toolbox_adjustment = view
+        .toolbox
+        .widget
+        .first_child()
+        .and_downcast::<gtk4::ScrolledWindow>()
+        .expect("toolbox scroller")
+        .vadjustment();
+    let outer_adjustment = outer.vadjustment();
+    assert!(
+        [&sidebar_adjustment, &toolbox_adjustment, &outer_adjustment]
+            .iter()
+            .any(|adjustment| adjustment.upper() > adjustment.page_size())
+    );
+    for adjustment in [&sidebar_adjustment, &toolbox_adjustment, &outer_adjustment] {
+        adjustment.set_value(adjustment.upper() - adjustment.page_size());
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(200);
+    while std::time::Instant::now() < deadline {
+        while context.pending() {
+            context.iteration(false);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let bounds = controls
+        .compute_bounds(&window)
+        .expect("scrolled controls bounds");
+    assert!(bounds.y() + bounds.height() <= window.height() as f32);
+    window.close();
+}
+
 fn find_help_button(widget: &gtk4::Widget) -> Option<gtk4::Button> {
     if let Some(button) = widget.downcast_ref::<gtk4::Button>()
         && button.label().as_deref() == Some("?")
@@ -735,14 +855,13 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
         .expect("tool settings button");
     let stock = find_button_with_tooltip(view.toolbox.widget.upcast_ref(), "Stock Settings")
         .expect("stock settings button");
-    let toolbox_scroll = view
+    let content = view
         .toolbox
         .widget
         .first_child()
         .unwrap()
         .downcast::<gtk4::ScrolledWindow>()
-        .unwrap();
-    let content = toolbox_scroll
+        .unwrap()
         .child()
         .unwrap()
         .downcast::<gtk4::Viewport>()
@@ -757,9 +876,8 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
             frames.push(frame);
         }
     }
-    assert_eq!(frames.len(), 3);
-    frames[0].set_label(Some("Tipo de Máquina"));
-    let generate = frames[2]
+    assert_eq!(frames.len(), 2);
+    let generate = frames[1]
         .child()
         .unwrap()
         .first_child()
@@ -783,12 +901,12 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
         .unwrap()
         .first_child()
         .unwrap()
-        .downcast::<gtk4::CheckButton>()
+        .downcast::<gtk4::ToggleButton>()
         .unwrap();
     let cnc = laser
         .next_sibling()
         .unwrap()
-        .downcast::<gtk4::CheckButton>()
+        .downcast::<gtk4::ToggleButton>()
         .unwrap();
     cnc.set_active(true);
     assert!(stock.is_sensitive());
@@ -824,7 +942,7 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
-    let settings_frame_height = frames[1].height();
+    let settings_frame_height = frames[0].height();
     view_controls.set_expanded(false);
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(150);
     while std::time::Instant::now() < deadline {
@@ -834,7 +952,7 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert_eq!(
-        frames[1].height(),
+        frames[0].height(),
         settings_frame_height,
         "settings frame expanded when visualization was collapsed"
     );
@@ -890,18 +1008,17 @@ fn test_designer_sidebar_can_be_narrowed_and_scrolled() {
         generate_label.layout().pixel_size().0 <= generate_label.width(),
         "G-code label exceeds its allocated width"
     );
-    for (mode, label) in [
-        ("Maschinenmodus", "G-Code erzeugen"),
-        ("Mode machine", "Générer le G-code"),
-        ("Modalità macchina", "Genera G-Code"),
-        ("Modo da máquina", "Gerar G-Code"),
+    for label in [
+        "G-Code erzeugen",
+        "Générer le G-code",
+        "Genera G-Code",
+        "Gerar G-Code",
     ] {
-        frames[0].set_label(Some(mode));
         generate_label.set_text(label);
-        for frame in [&frames[0], &frames[2]] {
+        for frame in &frames {
             assert!(
                 frame.measure(gtk4::Orientation::Horizontal, -1).1 <= bounds.width() as i32,
-                "{mode}: {label}: frame width exceeds tool grid"
+                "{label}: frame width exceeds tool grid"
             );
         }
     }

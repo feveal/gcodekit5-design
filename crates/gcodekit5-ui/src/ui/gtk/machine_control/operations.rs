@@ -106,6 +106,9 @@ impl MachineControlView {
         *self.is_paused.lock() = false;
         *self.waiting_for_ack.lock() = false;
         *self.job_start_time.lock() = Some(std::time::Instant::now());
+        if let Some(vis) = self.visualizer.as_ref() {
+            vis.begin_job(content);
+        }
 
         // Kickstart
         {
@@ -115,7 +118,11 @@ impl MachineControlView {
                 if let Some(c) = self.device_console.as_ref() {
                     c.append_log(&format!("> {}\n", cmd));
                 }
-                let _ = comm.send_command(&cmd);
+                if comm.send_command(&cmd).is_ok()
+                    && let Some(vis) = self.visualizer.as_ref()
+                {
+                    vis.set_job_progress(1);
+                }
                 *self.waiting_for_ack.lock() = true;
             }
         }

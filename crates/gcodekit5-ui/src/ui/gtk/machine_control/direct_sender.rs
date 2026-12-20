@@ -37,6 +37,8 @@ pub enum SenderEvent {
     Log(String),
     /// Percentage of lines acknowledged by the controller.
     Progress(u32),
+    /// Number of program lines successfully transmitted.
+    Sent(usize),
     /// A `<...>` real-time status report, for the DRO / state display.
     Status(String),
     /// Any other controller response (`error:`, `ALARM:`, `[MSG:]`, ...), for the console.
@@ -332,6 +334,7 @@ fn stream_job(
     let mut window = CharCountWindow::default();
     let mut last_query: Option<Instant> = None;
     let mut last_percent: Option<u32> = None;
+    let mut last_reported_sent = 0;
 
     loop {
         if stop_flag.load(Ordering::SeqCst) {
@@ -361,6 +364,9 @@ fn stream_job(
                 }
                 let cmd = format!("{}\n", lines[next]);
                 if let Err(e) = send_all(&mut c, cmd.as_bytes()) {
+                    if next != last_reported_sent {
+                        let _ = tx.send(SenderEvent::Sent(next));
+                    }
                     return JobOutcome::Stopped(format!("{} {e}", t!("send failed:")));
                 }
                 window.on_sent(&lines[next]);
@@ -378,6 +384,11 @@ fn stream_job(
 
             c.receive()
         };
+
+        if next != last_reported_sent {
+            last_reported_sent = next;
+            let _ = tx.send(SenderEvent::Sent(next));
+        }
 
         let data = match received {
             Ok(data) => data,

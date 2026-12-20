@@ -6,6 +6,8 @@
 
 #![allow(clippy::unwrap_used)]
 
+pub use gcodekit5_ui::{device_status, t};
+
 /// Binary-wide lock for tests that touch process-global state.
 pub fn global_env_mutex() -> &'static std::sync::Mutex<()> {
     static LOCK: std::sync::OnceLock<std::sync::Mutex<()>> = std::sync::OnceLock::new();
@@ -82,6 +84,8 @@ mod test_i18n_locale_env;
 mod test_job_preferences;
 #[path = "test_machine_busy_guard.rs"]
 mod test_machine_busy_guard;
+#[path = "test_machine_control_layout.rs"]
+mod test_machine_control_layout;
 #[path = "test_materials_manager_backend.rs"]
 mod test_materials_manager_backend;
 #[path = "test_report_units.rs"]

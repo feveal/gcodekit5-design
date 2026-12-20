@@ -95,25 +95,18 @@ impl DeviceManagerWindow {
         for profile in profiles {
             let row_box = Box::new(Orientation::Vertical, 5);
 
-            // Name Label (Wrapped)
+            // Primera línea: Nombre + Badges (Connected / Active) a la derecha
+            let header_box = Box::new(Orientation::Horizontal, 5);
+
             let name_label = Label::new(Some(&profile.name));
-            name_label.add_css_class("title-4");
+            name_label.add_css_class("heading");
+            name_label.add_css_class("accent");
             name_label.set_halign(Align::Start);
+            name_label.set_hexpand(true);
             name_label.set_wrap(true);
             name_label.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
             name_label.set_xalign(0.0);
-            row_box.append(&name_label);
-
-            // Details and Badge container
-            let details_box = Box::new(Orientation::Horizontal, 5);
-
-            // Device Info
-            let info = format!("{} - {}", profile.device_type, profile.controller_type);
-            let info_label = Label::new(Some(&info));
-            info_label.add_css_class("dim-label");
-            info_label.set_halign(Align::Start);
-            info_label.set_hexpand(true); // Pushes badge to the right
-            details_box.append(&info_label);
+            header_box.append(&name_label);
 
             // Connected badge (serial-only for now)
             if is_connected
@@ -125,19 +118,26 @@ impl DeviceManagerWindow {
                 badge.add_css_class("active-badge");
                 badge.set_halign(Align::End);
                 badge.set_valign(Align::Center);
-                details_box.append(&badge);
+                header_box.append(&badge);
             }
 
-            // Active Badge
+            // Active Badge en la primera línea
             if profile.is_active {
                 let badge = Label::new(Some("Active"));
                 badge.add_css_class("active-badge");
                 badge.set_halign(Align::End);
                 badge.set_valign(Align::Center);
-                details_box.append(&badge);
+                header_box.append(&badge);
             }
 
-            row_box.append(&details_box);
+            row_box.append(&header_box);
+
+            // Segunda línea: Descripción / tipo de dispositivo
+            let info = format!("{} - {}", profile.device_type, profile.controller_type);
+            let info_label = Label::new(Some(&info));
+            info_label.add_css_class("dim-label");
+            info_label.set_halign(Align::Start);
+            row_box.append(&info_label);
 
             let row = ListBoxRow::new();
             row.set_margin_top(5);

@@ -325,6 +325,7 @@ impl DesignerView {
     ) {
         let floating_box = Box::new(Orientation::Horizontal, 4);
         floating_box.add_css_class("visualizer-osd");
+        floating_box.add_css_class("designer-osd");
         floating_box.set_halign(gtk4::Align::End);
         floating_box.set_valign(gtk4::Align::Start);
         floating_box.set_margin_top(5);
@@ -466,6 +467,7 @@ impl DesignerView {
     ) {
         let empty_box = Box::new(Orientation::Vertical, 8);
         empty_box.add_css_class("visualizer-osd");
+        empty_box.add_css_class("designer-osd");
         empty_box.set_halign(gtk4::Align::Center);
         empty_box.set_valign(gtk4::Align::Center);
         empty_box.set_margin_start(20);
@@ -522,6 +524,7 @@ impl DesignerView {
     pub(crate) fn create_status_panel() -> (Box, Label, Label) {
         let status_box = Box::new(Orientation::Horizontal, 4);
         status_box.add_css_class("visualizer-osd");
+        status_box.add_css_class("designer-osd");
         status_box.set_halign(gtk4::Align::Start);
         status_box.set_valign(gtk4::Align::End);
         // Flush with the canvas bottom edge. GTK rejects negative margins (it warns

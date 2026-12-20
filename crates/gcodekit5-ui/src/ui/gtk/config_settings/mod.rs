@@ -14,8 +14,8 @@ use gcodekit5_communication::firmware::grbl::settings::{Setting, SettingsManager
 use gcodekit5_settings::controller::SettingsController;
 use gtk4::prelude::*;
 use gtk4::{
-    Box, Button, DropDown, Label, ListBox, Orientation, PolicyType, ScrolledWindow, SearchEntry,
-    Separator,
+    Align, Box, Button, DropDown, Label, ListBox, Orientation, Paned, PolicyType, ScrolledWindow,
+    SearchEntry,
 };
 
 use std::cell::{Cell, RefCell};
@@ -205,8 +205,8 @@ impl ConfigSettingsView {
     /// # Arguments
     /// * `settings_controller` - Application settings.
     pub fn new(settings_controller: Rc<SettingsController>) -> Rc<Self> {
-        // Outer container splits into left (Device Info) and right (Config Settings)
-        let outer = Box::new(Orientation::Horizontal, spacing::MEDIUM);
+        // Outer container: Paned horizontal ajustable entre Device Info (izq) y Settings (der)
+        let outer = Paned::new(Orientation::Horizontal);
         outer.set_hexpand(true);
         outer.set_vexpand(true);
         outer.set_margin_top(spacing::MEDIUM);
@@ -214,20 +214,31 @@ impl ConfigSettingsView {
         outer.set_margin_start(spacing::MEDIUM);
         outer.set_margin_end(spacing::MEDIUM);
 
-        // Left panel - Device Info (embedded)
-        let left_panel = Box::new(Orientation::Vertical, 0);
-        left_panel.set_width_request(320);
+        // Left panel - Device Info
+        let left_panel = Box::new(Orientation::Vertical, spacing::SMALL);
         left_panel.set_margin_top(spacing::MEDIUM);
         left_panel.set_margin_bottom(spacing::MEDIUM);
         left_panel.set_margin_start(spacing::MEDIUM);
         left_panel.set_margin_end(spacing::MEDIUM);
 
+        let config_title = Label::new(Some(&t!("Device Config")));
+        config_title.add_css_class("title-4");
+        config_title.set_halign(Align::Start);
+        config_title.set_margin_bottom(spacing::SMALL);
+        left_panel.append(&config_title);
+
+        // Envolver left_panel en su propio ScrolledWindow
+        let left_scroll = ScrolledWindow::new();
+        left_scroll.set_policy(PolicyType::Automatic, PolicyType::Automatic);
+        left_scroll.set_hexpand(true);
+        left_scroll.set_vexpand(true);
+        left_scroll.set_propagate_natural_height(false);
+        left_scroll.set_propagate_natural_width(false);
+        left_scroll.set_child(Some(&left_panel));
+
         // Create DeviceInfoView and add to left panel
         let device_info_view = DeviceInfoView::new();
         left_panel.append(&device_info_view.container);
-
-        // Separator
-        let sep = Separator::new(Orientation::Vertical);
 
         // Right panel - Config Settings content
         let container = Box::new(Orientation::Vertical, spacing::MEDIUM);
@@ -301,13 +312,13 @@ impl ConfigSettingsView {
 
         let id_lbl = Label::new(Some(&t!("ID")));
         id_lbl.set_width_request(50);
-        id_lbl.set_xalign(0.0);
+        header.set_margin_start(spacing::SMALL);
         id_lbl.add_css_class("heading");
         header.append(&id_lbl);
 
         let name_lbl = Label::new(Some(&t!("Name")));
         name_lbl.set_width_request(200);
-        name_lbl.set_xalign(0.0);
+        header.set_margin_start(spacing::SMALL);
         name_lbl.add_css_class("heading");
         header.append(&name_lbl);
 
@@ -371,12 +382,21 @@ impl ConfigSettingsView {
         // Construct view with device_info embedded
         let settings_manager = shared(SettingsManager::new());
 
-        outer.append(&left_panel);
-        outer.append(&sep);
-        outer.append(&container);
+        outer.set_start_child(Some(&left_scroll));
+        outer.set_end_child(Some(&container));
+        outer.set_resize_start_child(false);
+        outer.set_resize_end_child(true);
+        outer.set_shrink_start_child(false);
+        outer.set_shrink_end_child(false);
+        outer.set_position(260);
+
+        let root_box = Box::new(Orientation::Vertical, 0);
+        root_box.set_hexpand(true);
+        root_box.set_vexpand(true);
+        root_box.append(&outer);
 
         let view = Rc::new(Self {
-            container: outer,
+            container: root_box,
             device_info_view: device_info_view.clone(),
             settings_controller,
             settings_manager: settings_manager.clone(),

@@ -694,7 +694,11 @@ impl MachineControlView {
         if let Some(next_cmd) = queue.pop_front() {
             drop(queue);
             self.log(&format!("> {next_cmd}"));
-            let _ = comm.send_command(&next_cmd);
+            if comm.send_command(&next_cmd).is_ok()
+                && let Some(vis) = self.visualizer.as_ref()
+            {
+                vis.set_job_progress(sent + 1);
+            }
             *self.waiting_for_ack.lock() = true;
         } else {
             drop(queue);

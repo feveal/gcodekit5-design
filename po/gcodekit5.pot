@@ -2763,7 +2763,13 @@ msgstr ""
 msgid "Remaining:"
 msgstr ""
 
-msgid "Hide Sidebar"
+msgid "Hide Options"
+msgstr ""
+
+msgid "Expand visualizer"
+msgstr ""
+
+msgid "Restore visualizer"
 msgstr ""
 
 msgid "2D"
@@ -2938,9 +2944,6 @@ msgid "Stop preview"
 msgstr ""
 
 #. Sidebar show panel (floating) — matches Device Console UX
-msgid "Show Sidebar"
-msgstr ""
-
 msgid "Simulating stock removal…"
 msgstr ""
 
@@ -3080,3 +3083,19 @@ msgstr ""
 
 msgid "Keep original"
 msgstr ""
+
+msgid "Please select or create a device entry to edit"
+msgstr ""
+
+msgid "Devices"
+msgstr ""
+
+msgid "Devices & Config"
+msgstr ""
+
+msgid "Search devices…"
+msgstr ""
+
+msgid "➕ Add Device"
+msgstr ""
+

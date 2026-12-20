@@ -464,6 +464,8 @@ pub struct Visualizer {
     /// Whether to use different colors for rotary moves
     pub color_rotary_moves: bool,
     toolpath_cache: ToolpathCache,
+    line_command_ends: Vec<usize>,
+    job_command_count: Option<usize>,
     /// Dirty flag — set when vertex data needs regeneration
     dirty: bool,
 
@@ -508,6 +510,8 @@ impl Visualizer {
             scale_factor: DEFAULT_SCALE_FACTOR,
             color_rotary_moves: true, // Enable rotary color coding by default
             toolpath_cache: ToolpathCache::new(),
+            line_command_ends: Vec::new(),
+            job_command_count: None,
             dirty: true,
 
             arc_segment_length: 0.0,
@@ -526,6 +530,34 @@ impl Visualizer {
     /// Clear the dirty flag after vertex data has been regenerated
     pub fn clear_dirty(&mut self) {
         self.dirty = false;
+    }
+
+    /// Marks commands through the given number of program lines as sent.
+    ///
+    /// `None` clears the job colouring. The count is clamped to the program length.
+    pub fn set_job_progress(&mut self, lines: Option<usize>) {
+        let count = lines.map(|lines| {
+            lines
+                .checked_sub(1)
+                .and_then(|index| self.line_command_ends.get(index))
+                .copied()
+                .unwrap_or_else(|| {
+                    if lines == 0 {
+                        0
+                    } else {
+                        self.toolpath_cache.len()
+                    }
+                })
+        });
+        if self.job_command_count != count {
+            self.job_command_count = count;
+            self.dirty = true;
+        }
+    }
+
+    /// Returns the number of commands currently coloured as sent, if a job is displayed.
+    pub fn job_command_count(&self) -> Option<usize> {
+        self.job_command_count
     }
 
     /// Toggle grid visibility
@@ -598,6 +630,7 @@ impl Visualizer {
         debug!("Parsing new G-code (hash: {})", new_hash);
 
         let mut commands = Vec::new();
+        let mut line_command_ends = Vec::new();
 
         self.is_raster = false;
 
@@ -617,12 +650,14 @@ impl Visualizer {
         let mut max_z_seen = current_pos.z;
 
         for (line_num, line) in gcode.lines().enumerate() {
+            if line_num > 0 {
+                line_command_ends.push(commands.len());
+            }
             let original_line = line.trim();
             // Identify if it is a raster image
             if original_line.contains("; GcodeKit5 Image Engraving") {
                 self.is_raster = true;
             }
-
             let words = words::parse_line(original_line);
             if words.is_empty() {
                 continue;
@@ -868,6 +903,9 @@ impl Visualizer {
             }
             max_z_seen = max_z_seen.max(current_pos.z);
         }
+        if !gcode.is_empty() {
+            line_command_ends.push(commands.len());
+        }
 
         debug!(
             "Parse complete: G0={}, G1={}, G2={}, G3={}, total commands={}",
@@ -910,6 +948,8 @@ impl Visualizer {
 
         // Move commands to the cache (last step)
         self.toolpath_cache.update(new_hash, commands);
+        self.line_command_ends = line_command_ends;
+        self.job_command_count = None;
         self.dirty = true;
 
         // Update visualizer bounds from parsed bounds

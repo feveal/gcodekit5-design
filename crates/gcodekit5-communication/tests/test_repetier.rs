@@ -341,6 +341,7 @@ fn test_sender_reports_lost_connection_and_stops() {
     );
     assert!(messages.iter().any(|m| m.contains("Completed")));
     assert!(!sender.is_streaming());
+    assert_eq!(sender.sent_lines(), 0);
 }
 
 /// Streams `program` with the Repetier sender to a local TCP controller that
@@ -381,6 +382,12 @@ fn stream_to_fake_controller(program: &str, pen_mode: bool) -> String {
     let (sender, rx) =
         RepetierSender::new(comm.clone(), shared(false), shared(false), shared(false));
     sender.set_pen_mode(pen_mode);
+    let prepared = sender.prepared_gcode(program);
+    let expected_lines = prepared
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with(';') && !line.starts_with('('))
+        .count();
     sender.send_gcode(program);
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -391,6 +398,7 @@ fn stream_to_fake_controller(program: &str, pen_mode: bool) -> String {
             break;
         }
     }
+    assert_eq!(sender.sent_lines(), expected_lines);
     drop(sender);
     let _ = comm.lock().disconnect();
     drop(comm);

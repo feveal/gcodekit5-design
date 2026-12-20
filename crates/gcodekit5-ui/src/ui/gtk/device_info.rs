@@ -142,7 +142,7 @@ impl DeviceInfoView {
         container.append(&header);
 
         // Compact info rows
-        let device_name_label = Self::add_compact_row(&container, &t!("Name"), &t!("No device"));
+        let device_name_label = Self::add_compact_row(&container, &t!("Device"), &t!("No device"));
         let firmware_label = Self::add_compact_row(&container, &t!("Firmware"), "-");
         let version_label = Self::add_compact_row(&container, &t!("Version"), "-");
 
@@ -152,6 +152,7 @@ impl DeviceInfoView {
 
         let scroll = ScrolledWindow::new();
         scroll.set_policy(PolicyType::Never, PolicyType::Automatic);
+        scroll.set_min_content_height(130);
         scroll.set_vexpand(true);
         scroll.set_child(Some(&capabilities_list));
 

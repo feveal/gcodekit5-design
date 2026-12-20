@@ -164,6 +164,7 @@ impl Drop for RenderBuffers {
 }
 /// Colour of rapid moves and of feed moves made with the spindle/laser off.
 const TRAVEL_COLOR: [f32; 4] = [0.5, 0.5, 0.5, 1.0];
+const SENT_COLOR: [f32; 4] = [0.0, 0.65, 1.0, 1.0];
 
 /// Build line vertex data (x, y, z, r, g, b, a per vertex) for the toolpath.
 ///
@@ -180,7 +181,9 @@ pub fn generate_vertex_data(vis: &Visualizer) -> (Vec<f32>, Vec<f32>) {
         [r, g, b, 1.0]
     };
 
-    for cmd in vis.commands() {
+    for (index, cmd) in vis.commands().iter().enumerate() {
+        let sent = vis.job_command_count().is_some_and(|count| index < count);
+        let travel_color = if sent { SENT_COLOR } else { TRAVEL_COLOR };
         match cmd {
             GCodeCommand::Move {
                 from,
@@ -188,8 +191,13 @@ pub fn generate_vertex_data(vis: &Visualizer) -> (Vec<f32>, Vec<f32>) {
                 rapid,
                 intensity,
             } => match (*rapid, intensity) {
-                (false, Some(s)) => push_line(&mut cut_vertex, from, to, cut_color(*s)),
-                _ => push_line(&mut rapid_vertex, from, to, TRAVEL_COLOR),
+                (false, Some(s)) => push_line(
+                    &mut cut_vertex,
+                    from,
+                    to,
+                    if sent { SENT_COLOR } else { cut_color(*s) },
+                ),
+                _ => push_line(&mut rapid_vertex, from, to, travel_color),
             },
             GCodeCommand::Arc {
                 from,
@@ -205,7 +213,7 @@ pub fn generate_vertex_data(vis: &Visualizer) -> (Vec<f32>, Vec<f32>) {
                     to,
                     center,
                     *clockwise,
-                    cut_color(*s),
+                    if sent { SENT_COLOR } else { cut_color(*s) },
                 ),
                 None => push_arc(
                     chord,
@@ -214,7 +222,7 @@ pub fn generate_vertex_data(vis: &Visualizer) -> (Vec<f32>, Vec<f32>) {
                     to,
                     center,
                     *clockwise,
-                    TRAVEL_COLOR,
+                    travel_color,
                 ),
             },
             GCodeCommand::Dwell { .. } => {}

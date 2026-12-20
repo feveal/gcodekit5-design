@@ -1,3 +1,11 @@
+## [Unreleased] (2026-12-18)
+
+- Fixed the Wx, WY, WZ and MX, MY, MZ values ​​in Machine Control. Previously, these values ​​were not updated for two-axis machines; the system now detects two-axis machines and updates the values ​​accordingly, while hiding the Z-axis fields and buttons.
+- The Visualizer tab is removed.
+- The Machine Control screen has been restructured to include a Visualizer panel.
+- The Device Manager and Device Settings tabs are grouped into one.
+- The colors of various elements are modified to adjust them according to the Light or Dark Theme.
+
 ## [1.0.1] - 2026-12-07
 
 ### Added

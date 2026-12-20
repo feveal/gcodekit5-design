@@ -1,5 +1,5 @@
 # Machine Control
-<p align="center"><img src="../../help_images/machine_control.png" alt="Machine Control" width="700"></p>
+<p align="center"><img src="../../help_images/machine_control.png" alt="Machine Control" width="900"></p>
 Machine Control is the main place to connect to the controller and execute tasks.
 
 ---

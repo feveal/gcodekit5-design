@@ -283,6 +283,33 @@ pub struct GcodeVisualizer {
 }
 
 impl GcodeVisualizer {
+    /// Shows the prepared job and starts tracking its transmitted lines.
+    pub fn begin_job(&self, gcode: &str) {
+        let program = gcode
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with(';') && !line.starts_with('('))
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.set_gcode_now(&program, ViewReset::Keep);
+        self.visualizer.borrow_mut().set_job_progress(Some(0));
+        self.queue_draw();
+    }
+
+    /// Colours the program through the given number of transmitted lines.
+    pub fn set_job_progress(&self, sent_lines: usize) {
+        let mut visualizer = self.visualizer.borrow_mut();
+        let previous = visualizer.job_command_count();
+        if previous.is_some() {
+            visualizer.set_job_progress(Some(sent_lines));
+            let changed = visualizer.job_command_count() != previous;
+            drop(visualizer);
+            if changed {
+                self.gl_area.queue_render();
+            }
+        }
+    }
+
     /// Queue a redraw of the visualizer
     pub fn queue_draw(&self) {
         self.drawing_area.queue_draw();
@@ -531,8 +558,13 @@ impl GcodeVisualizer {
     /// * `min` - Lower corner of the program's bounds.
     /// * `max` - Upper corner of the program's bounds.
     fn apply_program_view(&self, min: Vec3, max: Vec3) {
+        let width = self.gl_area.width();
+        let height = self.gl_area.height();
         let (target_x, target_y) = {
             let mut cam = self.camera.borrow_mut();
+            if width > 0 && height > 0 {
+                cam.update_aspect_ratio(width as f32, height as f32);
+            }
             if self.view_2d.get() {
                 cam.set_view(0.0, 90.0);
             } else {
@@ -589,8 +621,8 @@ impl GcodeVisualizer {
         fit_device_btn
             .update_property(&[AccessibleProperty::Label(&t!("Fit to Device Working Area"))]);
 
-        let sidebar_hide_btn = Button::builder().tooltip_text(t!("Hide Sidebar")).build();
-        sidebar_hide_btn.update_property(&[AccessibleProperty::Label(&t!("Hide Sidebar"))]);
+        let sidebar_hide_btn = Button::builder().tooltip_text(t!("Hide Options")).build();
+        sidebar_hide_btn.update_property(&[AccessibleProperty::Label(&t!("Hide Options"))]);
         {
             let child = Box::new(Orientation::Horizontal, 6);
             child.append(&Image::from_icon_name("view-conceal-symbolic"));
@@ -598,17 +630,6 @@ impl GcodeVisualizer {
             sidebar_hide_btn.set_child(Some(&child));
         }
 
-        for b in [&fit_btn, &reset_btn, &fit_device_btn, &sidebar_hide_btn] {
-            b.set_size_request(32, 32);
-        }
-
-        view_controls.append(&fit_btn);
-        view_controls.append(&reset_btn);
-
-        // Only show fit to device button if device manager is available
-        if device_manager.is_some() {
-            view_controls.append(&fit_device_btn);
-        }
         view_controls.append(&sidebar_hide_btn);
 
         sidebar.append(&view_controls);
@@ -1012,24 +1033,19 @@ impl GcodeVisualizer {
         list_scroller.set_vexpand(true);
         sidebar.append(&list_scroller);
 
-        // Widget that gets inserted/hidden in the Paned
-        let scrolled_sidebar = sidebar.clone();
-
-        let sidebar_visible_init = settings_controller
-            .persistence
-            .borrow()
-            .config()
-            .ui
-            .panel_visibility
-            .get("visualizer_sidebar")
-            .copied()
-            .unwrap_or(true);
-
-        if sidebar_visible_init {
-            container.set_start_child(Some(&scrolled_sidebar));
-        } else {
-            container.set_start_child(None::<&gtk4::Widget>);
-        }
+        // El sidebar como overlay flotante.
+        // Envolvemos `sidebar` en un contenedor con tamaño fijo y márgenes para que
+        // se vea como panel flotante.
+        let sidebar_floating = Box::new(Orientation::Vertical, 0);
+        sidebar_floating.add_css_class("visualizer-sidebar");
+        sidebar_floating.set_halign(gtk4::Align::Start);
+        sidebar_floating.set_valign(gtk4::Align::Fill);
+        sidebar_floating.set_width_request(280);
+        sidebar_floating.set_margin_start(10);
+        sidebar_floating.set_margin_top(6);
+        sidebar_floating.set_margin_bottom(8);
+        sidebar_floating.append(&sidebar);
+        sidebar_floating.set_visible(false);
 
         // Drawing Area
         let drawing_area = DrawingArea::builder()
@@ -1146,6 +1162,12 @@ impl GcodeVisualizer {
         let camera = shared(Camera3D::default());
         let renderer_state = shared_none();
         let is_updating_3d = shared(false);
+
+        // Connect unrealize - Clean up GL state when reparented or unmapped
+        let renderer_state_unrealize = renderer_state.clone();
+        gl_area.connect_unrealize(move |_area| {
+            *renderer_state_unrealize.borrow_mut() = None;
+        });
 
         // Stock removal simulation - use default sensible values
         let initial_stock = Some(StockMaterial {
@@ -1294,31 +1316,13 @@ impl GcodeVisualizer {
         floating_box.append(&nav_fit_device_btn);
         floating_box.append(&help_btn);
 
-        /*
-                // Status Panel (Bottom Left)
-                let status_box = Box::new(Orientation::Horizontal, 4);
-                status_box.add_css_class("visualizer-osd");
-                status_box.set_halign(gtk4::Align::Start);
-                status_box.set_valign(gtk4::Align::End);
-                status_box.set_margin_bottom(20);
-                status_box.set_margin_start(10);
-
-                let status_label = Label::builder().label(" ").build();
-                status_label.set_hexpand(true);
-
-                let units_badge = Label::new(Some(""));
-                units_badge.add_css_class("osd-units-badge");
-
-                status_box.append(&status_label);
-                status_box.append(&units_badge);
-        */
         // Run preview controls (Bottom Left)
         let run_controls_box = Box::new(Orientation::Horizontal, 6);
         run_controls_box.add_css_class("visualizer-osd");
-        run_controls_box.set_halign(gtk4::Align::Start);
+        run_controls_box.set_halign(gtk4::Align::End);
         run_controls_box.set_valign(gtk4::Align::End);
-        run_controls_box.set_margin_start(10);
-        run_controls_box.set_margin_bottom(20);
+        run_controls_box.set_margin_end(30);
+        run_controls_box.set_margin_bottom(30);
 
         let run_speed_label = Label::new(Some(&t!("Speed")));
         let run_speed_combo = new_text_dropdown();
@@ -1355,26 +1359,25 @@ impl GcodeVisualizer {
         run_controls_box.append(&run_speed_combo);
 
         // Sidebar show panel (floating) — matches Device Console UX
-        let sidebar_show_btn = Button::builder().tooltip_text(t!("Show Sidebar")).build();
-        sidebar_show_btn.update_property(&[AccessibleProperty::Label(&t!("Show Sidebar"))]);
+        let sidebar_show_btn = Button::builder().tooltip_text(t!("Options")).build();
+        sidebar_show_btn.update_property(&[AccessibleProperty::Label(&t!("Options"))]);
         {
             let child = Box::new(Orientation::Horizontal, 6);
             child.append(&Image::from_icon_name("view-reveal-symbolic"));
-            child.append(&Label::new(Some(&t!("Show Sidebar"))));
+            child.append(&Label::new(Some(&t!("Options"))));
             sidebar_show_btn.set_child(Some(&child));
         }
 
         let sidebar_show_panel = Box::new(Orientation::Horizontal, 0);
         sidebar_show_panel.add_css_class("visualizer-osd");
-        sidebar_show_panel.set_halign(gtk4::Align::Start);
+        sidebar_show_panel.set_halign(gtk4::Align::Center);
         sidebar_show_panel.set_valign(gtk4::Align::Start);
         sidebar_show_panel.set_margin_start(12);
         sidebar_show_panel.set_margin_top(12);
         sidebar_show_panel.append(&sidebar_show_btn);
-        sidebar_show_panel.set_visible(!sidebar_visible_init);
+        sidebar_show_panel.set_visible(true);
 
         // Stock removal progress (non-blocking) + cancel
-
         let sim_spinner = Spinner::new();
         sim_spinner.start();
 
@@ -1407,12 +1410,11 @@ impl GcodeVisualizer {
         }
 
         overlay.add_overlay(&floating_box);
-        //Eliminar barra de estado
-        //        overlay.add_overlay(&status_box);
 
         overlay.add_overlay(&run_controls_box);
         overlay.add_overlay(&sidebar_show_panel);
         overlay.add_overlay(&sim_panel);
+        overlay.add_overlay(&sidebar_floating);
 
         container.set_end_child(Some(&overlay));
 
@@ -1511,58 +1513,10 @@ impl GcodeVisualizer {
             move || {
                 let v = vis.borrow();
 
-                /*
-                                let (cursor_x, cursor_y) = *cursor_pos.borrow();
-                                let system = settings.persistence.borrow().config().ui.measurement_system;
-
-
-                                // Visualizer offsets are negative of center, so we negate them to show center
-                                let center_x = -v.x_offset;
-                                let center_y = -v.y_offset;
-
-                                label.set_text(&format_zoom_center_cursor(
-                                    v.zoom_scale as f64,
-                                    center_x,
-                                    center_y,
-                                    cursor_x,
-                                    cursor_y,
-                                    system,
-                                ));
-
-                                units_badge.set_text(gcodekit5_core::units::get_unit_label(system));
-                */
-
                 empty_box.set_visible(v.commands().is_empty());
             }
         });
-        /*
-                // Track cursor position in world coordinates
-                let motion = EventControllerMotion::new();
-                let vis_motion = visualizer.clone();
-                let da_motion = drawing_area.clone();
-                let cursor_pos_motion = cursor_pos.clone();
-                motion.connect_motion(move |_, x, y| {
-                    let v = vis_motion.borrow();
-                    let width = da_motion.width() as f64;
-                    let height = da_motion.height() as f64;
-                    if width <= 0.0 || height <= 0.0 {
-                        return;
-                    }
 
-                    let center_x = width / 2.0;
-                    let center_y = height / 2.0;
-                    let s = v.zoom_scale as f64;
-                    if s == 0.0 {
-                        return;
-                    }
-
-                    let world_x = (x - center_x) / s - v.x_offset as f64;
-                    let world_y = -((y - center_y) / s) - v.y_offset as f64;
-                    *cursor_pos_motion.borrow_mut() = (world_x as f32, world_y as f32);
-                });
-
-                drawing_area.add_controller(motion);
-        */
         // connect_cliked for top_view_btn
         let cam_top = camera.clone();
         let gl_top = gl_area.clone();
@@ -2076,63 +2030,16 @@ impl GcodeVisualizer {
             vsb_3d.set_visible(next);
         });
 
-        // Set initial sidebar width once (and then respect user changes)
-        let did_set_paned = Rc::new(std::cell::Cell::new(false));
-        let did_set_paned_map = did_set_paned.clone();
-        let settings_map = settings_controller.clone();
-        container.connect_map(move |paned| {
-            if did_set_paned_map.get() {
-                return;
-            }
-            did_set_paned_map.set(true);
+        sidebar_floating.set_visible(false);
+        sidebar_show_panel.set_visible(true);
+        sidebar_hide_btn.set_sensitive(false);
 
-            // If the sidebar starts hidden, don't restore a position.
-            if !sidebar_visible_init {
-                return;
-            }
-
-            let paned = paned.clone();
-            let settings_map = settings_map.clone();
-            gtk4::glib::timeout_add_local(std::time::Duration::from_millis(50), move || {
-                let stored = settings_map
-                    .persistence
-                    .borrow()
-                    .config()
-                    .ui
-                    .visualizer_sidebar_position;
-
-                let width = paned.width();
-                if width <= 0 {
-                    return gtk4::glib::ControlFlow::Continue;
-                }
-
-                let min_pos = 280;
-                let max_25 = ((width as f64) * 0.25) as i32;
-                let max_canvas = (width - 420).max(min_pos);
-                let max_pos = max_25.min(max_canvas).clamp(min_pos, i32::MAX);
-
-                let mut pos = stored.unwrap_or(max_25);
-                if pos < min_pos {
-                    pos = min_pos;
-                }
-                if pos > max_pos {
-                    pos = max_pos;
-                }
-
-                paned.set_position(pos);
-                gtk4::glib::ControlFlow::Break
-            });
-        });
-
-        // Sidebar hide/show (same UX as Device Console)
-        let sidebar_collapsed = Rc::new(std::cell::Cell::new(!sidebar_visible_init));
-        let sidebar_last_pos = Rc::new(std::cell::Cell::new(0));
+        let sidebar_collapsed = Rc::new(std::cell::Cell::new(true));
 
         {
-            let paned = container.clone();
+            let sidebar_floating = sidebar_floating.clone();
             let hide_btn = sidebar_hide_btn.clone();
             let collapsed = sidebar_collapsed.clone();
-            let last_pos = sidebar_last_pos.clone();
             let show_panel = sidebar_show_panel.clone();
             let settings = settings_controller.clone();
 
@@ -2140,31 +2047,24 @@ impl GcodeVisualizer {
                 if collapsed.get() {
                     return;
                 }
-
-                last_pos.set(paned.position());
-                paned.set_start_child(None::<&gtk4::Widget>);
+                sidebar_floating.set_visible(false);
                 hide_btn.set_sensitive(false);
                 collapsed.set(true);
                 show_panel.set_visible(true);
 
-                // Persist collapsed state
-                {
-                    let mut p = settings.persistence.borrow_mut();
-                    p.config_mut()
-                        .ui
-                        .panel_visibility
-                        .insert("visualizer_sidebar".to_string(), false);
-                    p.persist_or_log();
-                }
+                let mut p = settings.persistence.borrow_mut();
+                p.config_mut()
+                    .ui
+                    .panel_visibility
+                    .insert("visualizer_sidebar".to_string(), false);
+                p.persist_or_log();
             });
         }
 
         {
-            let paned = container.clone();
-            let sidebar_scroller = scrolled_sidebar.clone();
+            let sidebar_floating = sidebar_floating.clone();
             let hide_btn = sidebar_hide_btn.clone();
             let collapsed = sidebar_collapsed.clone();
-            let last_pos = sidebar_last_pos.clone();
             let show_panel = sidebar_show_panel.clone();
             let settings = settings_controller.clone();
 
@@ -2172,78 +2072,19 @@ impl GcodeVisualizer {
                 if !collapsed.get() {
                     return;
                 }
-
-                paned.set_start_child(Some(&sidebar_scroller));
-
-                let width = paned.width();
-                if width > 0 {
-                    let min_pos = 280;
-                    let max_25 = ((width as f64) * 0.25) as i32;
-                    let max_canvas = (width - 420).max(min_pos);
-                    let max_pos = max_25.min(max_canvas).clamp(min_pos, i32::MAX);
-
-                    let mut pos = last_pos.get();
-                    if pos <= 0 {
-                        pos = max_25;
-                    }
-                    if pos < min_pos {
-                        pos = min_pos;
-                    }
-                    if pos > max_pos {
-                        pos = max_pos;
-                    }
-                    paned.set_position(pos);
-
-                    // Persist position and visible state
-                    {
-                        let mut p = settings.persistence.borrow_mut();
-                        p.config_mut().ui.visualizer_sidebar_position = Some(pos);
-                        p.config_mut()
-                            .ui
-                            .panel_visibility
-                            .insert("visualizer_sidebar".to_string(), true);
-                        p.persist_or_log();
-                    }
-                }
-
+                sidebar_floating.set_visible(true);
                 hide_btn.set_sensitive(true);
                 collapsed.set(false);
                 show_panel.set_visible(false);
+
+                let mut p = settings.persistence.borrow_mut();
+                p.config_mut()
+                    .ui
+                    .panel_visibility
+                    .insert("visualizer_sidebar".to_string(), true);
+                p.persist_or_log();
             });
         }
-
-        // Persist user choice (ignore bogus early values)
-        let settings_persist = settings_controller.clone();
-        container.connect_notify_local(Some("position"), move |paned, _| {
-            // If sidebar is hidden, ignore position changes.
-            if paned.start_child().is_none() {
-                return;
-            }
-
-            let width = paned.width();
-            if width <= 0 {
-                return;
-            }
-
-            let min_pos = 280;
-            let max_25 = ((width as f64) * 0.25) as i32;
-            let max_canvas = (width - 420).max(min_pos);
-            let max_pos = max_25.min(max_canvas).clamp(min_pos, i32::MAX);
-
-            let mut pos = paned.position();
-            if pos < min_pos {
-                return;
-            }
-            if pos > max_pos {
-                pos = max_pos;
-            }
-
-            {
-                let mut p = settings_persist.persistence.borrow_mut();
-                p.config_mut().ui.visualizer_sidebar_position = Some(pos);
-                p.persist_or_log();
-            }
-        });
 
         // Fit to Device button
         if let Some(device_mgr) = device_manager.clone() {
@@ -2597,15 +2438,20 @@ impl GcodeVisualizer {
                 ) {
                     (
                         Ok(shader),
-                        Ok(rapid_buffers),
-                        Ok(cut_buffers),
+                        Ok(mut rapid_buffers),
+                        Ok(mut cut_buffers),
                         Ok(mut grid_buffers),
                         Ok(mut axis_buffers),
                         Ok(mut tool_buffers),
                         Ok(bounds_buffers),
                     ) => {
+                        let (rapid_data, cut_data) = generate_vertex_data(&visualizer_3d.borrow());
+                        rapid_buffers.update(&rapid_data);
+                        cut_buffers.update(&cut_data);
+
                         let grid_data = generate_grid_data(4000.0, 50.0);
                         grid_buffers.update(&grid_data);
+
 
                         let axis_data = generate_axis_data(100.0);
                         axis_buffers.update(&axis_data);
@@ -3041,11 +2887,56 @@ impl GcodeVisualizer {
             gtk4::glib::Propagation::Stop
         });
 
-        // Resize Signal
+        // Resize Signal: actualiza aspect ratio y reescala siempre al tamaño del marco
         let camera_resize = camera.clone();
-        gl_area.connect_resize(move |_area, width, height| {
+        let visualizer_resize = visualizer.clone();
+        let device_manager_resize = device_manager.clone();
+        let hadj_resize = hadjustment_3d.clone();
+        let vadj_resize = vadjustment_3d.clone();
+        let is_updating_resize = is_updating_3d.clone();
+        gl_area.connect_resize(move |area, width, height| {
+            if width <= 0 || height <= 0 {
+                return;
+            }
             let mut cam = camera_resize.borrow_mut();
             cam.update_aspect_ratio(width as f32, height as f32);
+
+            let vis = visualizer_resize.borrow();
+            if !vis.commands().is_empty() {
+                let (min_x, max_x, min_y, max_y, min_z, max_z) =
+                    vis.get_cutting_bounds().unwrap_or_else(|| {
+                        let (min_x, max_x, min_y, max_y) = vis.get_bounds();
+                        (min_x, max_x, min_y, max_y, vis.min_z, vis.max_z)
+                    });
+                if (max_x - min_x).abs() > 0.001 || (max_y - min_y).abs() > 0.001 {
+                    cam.fit_to_bounds(
+                        Vec3::new(min_x, min_y, min_z),
+                        Vec3::new(max_x, max_y, max_z),
+                    );
+                }
+            } else if let Some(manager) = device_manager_resize.as_ref()
+                && let Some(profile) = manager.get_active_profile()
+            {
+                cam.fit_to_bounds(
+                    Vec3::new(
+                        profile.x_axis.min as f32,
+                        profile.y_axis.min as f32,
+                        profile.z_axis.min as f32,
+                    ),
+                    Vec3::new(
+                        profile.x_axis.max as f32,
+                        profile.y_axis.max as f32,
+                        profile.z_axis.max as f32,
+                    ),
+                );
+            }
+
+            *is_updating_resize.borrow_mut() = true;
+            hadj_resize.set_value(cam.target.x as f64);
+            vadj_resize.set_value(vscroll_3d_value(cam.target.y));
+            *is_updating_resize.borrow_mut() = false;
+
+            area.queue_render();
         });
 
         // 3D Input Handling
@@ -3400,6 +3291,7 @@ impl GcodeVisualizer {
         }
 
         let mut vis = self.visualizer.borrow_mut();
+        vis.set_job_progress(None);
         vis.parse_gcode(gcode);
 
         // Invalidate render cache when G-code changes

@@ -20,7 +20,6 @@ impl NavCube {
         container.add_css_class("nav-cube-container");
         container.set_halign(Align::End);
         container.set_valign(Align::Start);
-        container.set_margin_top(10);
         container.set_margin_end(10);
 
         let grid = Grid::builder()

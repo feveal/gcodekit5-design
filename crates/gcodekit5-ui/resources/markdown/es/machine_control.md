@@ -1,6 +1,6 @@
 # Control de la Máquina
 
-<p align="center"><img src="../../help_images/machine_control.png" alt="Control de Máquina" width="700"></p>
+<p align="center"><img src="../../help_images/machine_control.png" alt="Control de Máquina" width="900"></p>
 
 El Control de la máquina es el lugar principal para conectarse al controlador y ejecutar tareas.
 ---

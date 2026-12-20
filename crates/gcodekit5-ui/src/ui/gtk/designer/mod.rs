@@ -203,7 +203,7 @@ impl DesignerView {
 
         let left_scroll = gtk4::ScrolledWindow::builder()
             .hscrollbar_policy(gtk4::PolicyType::Automatic)
-            .vscrollbar_policy(gtk4::PolicyType::Never)
+            .vscrollbar_policy(gtk4::PolicyType::Automatic)
             .min_content_width(140)
             .child(&left_sidebar)
             .build();
@@ -291,6 +291,7 @@ impl DesignerView {
         // according to the minimum number of selected shapes it needs
         let boolean_bar = Box::new(Orientation::Horizontal, 0);
         boolean_bar.add_css_class("visualizer-osd");
+        boolean_bar.add_css_class("designer-osd");
         boolean_bar.add_css_class("boolean-bar");
         boolean_bar.set_halign(gtk4::Align::Start);
         boolean_bar.set_valign(gtk4::Align::Start);
@@ -703,11 +704,12 @@ impl DesignerView {
 
         let props_show_panel = Box::new(Orientation::Horizontal, 0);
         props_show_panel.add_css_class("visualizer-osd");
+        props_show_panel.add_css_class("designer-osd");
         props_show_panel.add_css_class("osd-controls");
         props_show_panel.set_halign(gtk4::Align::End);
         props_show_panel.set_valign(gtk4::Align::Start);
         props_show_panel.set_margin_end(12);
-        props_show_panel.set_margin_top(12);
+        props_show_panel.set_margin_top(50);
         props_show_panel.append(&props_show_btn);
         props_show_panel.set_visible(false);
         overlay.add_overlay(&props_show_panel);

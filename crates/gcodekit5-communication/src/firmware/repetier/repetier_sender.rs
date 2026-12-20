@@ -10,7 +10,7 @@ use crate::firmware::Sender;
 use crate::firmware::repetier::processor::RepetierEvent;
 use gcodekit5_core::ThreadSafe;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender as MpscSender, TryRecvError, channel};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -26,6 +26,7 @@ pub struct RepetierSender {
     is_streaming: ThreadSafe<bool>,
     /// Pen-plotter mode: rewrite laser on/off as pen down/up Z moves.
     pen_mode: Arc<AtomicBool>,
+    sent_lines: Arc<AtomicUsize>,
 }
 
 enum SenderCommand {
@@ -55,6 +56,8 @@ impl RepetierSender {
         let is_streaming_for_struct = is_streaming.clone();
         let pen_mode = Arc::new(AtomicBool::new(false));
         let pen_mode_for_struct = Arc::clone(&pen_mode);
+        let sent_lines = Arc::new(AtomicUsize::new(0));
+        let sent_lines_for_struct = Arc::clone(&sent_lines);
 
         thread::spawn(move || {
             let mut file_lines: Vec<String> = Vec::new();
@@ -111,6 +114,7 @@ impl RepetierSender {
                             send_failing_since = None;
 
                             current_idx = 0;
+                            sent_lines.store(0, Ordering::Relaxed);
                             commands_in_flight = 0;
                             local_streaming = true;
                             local_paused = false;
@@ -175,6 +179,7 @@ impl RepetierSender {
                                     commands_in_flight +=
                                         (after.saturating_sub(before) as usize).max(1);
                                     current_idx += 1;
+                                    sent_lines.store(current_idx, Ordering::Relaxed);
                                     send_failing_since = None;
                                 }
                                 Ok(_) => {
@@ -183,6 +188,7 @@ impl RepetierSender {
                                         raw_line.trim()
                                     ));
                                     current_idx += 1;
+                                    sent_lines.store(current_idx, Ordering::Relaxed);
                                 }
                                 Err(e) => {
                                     // Retry briefly (a full port clears quickly);
@@ -290,6 +296,7 @@ impl RepetierSender {
                 tx_control,
                 is_streaming: is_streaming_for_struct,
                 pen_mode: pen_mode_for_struct,
+                sent_lines: sent_lines_for_struct,
             },
             rx_ui,
         )
@@ -297,6 +304,20 @@ impl RepetierSender {
 }
 
 impl RepetierSender {
+    /// Returns the program after applying the current pen-mode transformation.
+    pub fn prepared_gcode(&self, gcode: &str) -> String {
+        if self.pen_mode.load(Ordering::Relaxed) {
+            apply_pen_mode(gcode)
+        } else {
+            gcode.to_owned()
+        }
+    }
+
+    /// Returns the number of prepared program lines processed by the sender.
+    pub fn sent_lines(&self) -> usize {
+        self.sent_lines.load(Ordering::Relaxed)
+    }
+
     /// Turns pen-plotter mode on or off for jobs sent after this call.
     ///
     /// When on, laser on (`M3`/`M4`) becomes a pen-down `G0 Z0` and laser

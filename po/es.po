@@ -2842,8 +2842,14 @@ msgstr "Transcurrido:"
 msgid "Remaining:"
 msgstr "Restante:"
 
-msgid "Hide Sidebar"
-msgstr "Ocultar barra lateral"
+msgid "Hide Options"
+msgstr "Ocultar Opciones"
+
+msgid "Expand visualizer"
+msgstr "Expandir"
+
+msgid "Restore visualizer"
+msgstr "Restaurar"
 
 msgid "2D"
 msgstr "2D"
@@ -3022,9 +3028,6 @@ msgid "Stop preview"
 msgstr "Detener vista previa"
 
 #. Sidebar show panel (floating) — matches Device Console UX
-msgid "Show Sidebar"
-msgstr "Mostrar barra lateral"
-
 msgid "Simulating stock removal…"
 msgstr "Simulando la eliminación de material…"
 
@@ -3148,9 +3151,6 @@ msgstr "R  —  Ajusta a la pantalla"
 msgid "D  —  Fit to Device Working Area"
 msgstr "D  —  Ajusta al área de trabajo"
 
-
-
-
 msgid "Shade"
 msgstr "Sombra"
 
@@ -3165,3 +3165,19 @@ msgstr "No se puede crear la sombra: el contorno del path no está cerrado"
 
 msgid "Keep original"
 msgstr "Mantener original"
+
+msgid "Please select or create a device entry to edit"
+msgstr "Por favor; seleccione, cree o edite un dispositivo"
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Devices & Config"
+msgstr "Dispositivos & Configuración"
+
+msgid "Search devices…"
+msgstr "Buscar dispositivos…"
+
+msgid "➕ Add Device"
+msgstr "➕ Añadir Dispositivo"
+

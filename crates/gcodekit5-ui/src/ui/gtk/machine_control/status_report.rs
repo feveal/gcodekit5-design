@@ -279,7 +279,7 @@ impl MachineControlView {
 
     /// Shows rotary axes that a status report carries but the panel does not show yet.
     fn note_reported_axes(&self, reported: u8) {
-        if reported > self.axis_count.get() {
+        if reported > 3 && reported > self.axis_count.get() {
             self.update_axis_visibility(reported);
         }
     }

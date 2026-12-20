@@ -16,7 +16,7 @@ fn parse_axis_values(text: &str) -> Option<Vec<f64>> {
         .split(',')
         .map(|s| s.trim().parse::<f64>().ok())
         .collect::<Option<Vec<f64>>>()?;
-    (3..=6).contains(&coords.len()).then_some(coords)
+    (2..=6).contains(&coords.len()).then_some(coords)
 }
 
 /// Parsed machine position components
@@ -44,7 +44,7 @@ impl MachinePosition {
         Some(Self {
             x: coords[0],
             y: coords[1],
-            z: coords[2],
+            z: coords.get(2).copied().unwrap_or(0.0),
             a: coords.get(3).copied(),
             b: coords.get(4).copied(),
             c: coords.get(5).copied(),
@@ -110,7 +110,7 @@ impl WorkCoordinateOffset {
         Some(Self {
             x: coords[0],
             y: coords[1],
-            z: coords[2],
+            z: coords.get(2).copied().unwrap_or(0.0),
             a: coords.get(3).copied(),
             b: coords.get(4).copied(),
             c: coords.get(5).copied(),

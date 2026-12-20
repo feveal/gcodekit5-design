@@ -2839,8 +2839,14 @@ msgstr "Vergangen:"
 msgid "Remaining:"
 msgstr "Verbleibend:"
 
-msgid "Hide Sidebar"
-msgstr "Seitenleiste ausblenden"
+msgid "Hide Options"
+msgstr "Optionen ausblenden"
+
+msgid "Expand visualizer"
+msgstr "Visualisierung erweitern"
+
+msgid "Restore visualizer"
+msgstr "Visualisierer wiederherstellen"
 
 msgid "2D"
 msgstr "2D"
@@ -3019,9 +3025,6 @@ msgid "Stop preview"
 msgstr "Vorschau stoppen"
 
 #. Sidebar show panel (floating) — matches Device Console UX
-msgid "Show Sidebar"
-msgstr "Seitenleiste einblenden"
-
 msgid "Simulating stock removal…"
 msgstr "Materialabtrag wird simuliert…"
 
@@ -3161,3 +3164,18 @@ msgstr "Schattierung kann nicht erstellt werden: Die Pfadkontur ist nicht geschl
 
 msgid "Keep original"
 msgstr "Original beibehalten"
+
+msgid "Please select or create a device entry to edit"
+msgstr "Bitte wählen Sie einen Geräteeintrag aus oder erstellen Sie einen, um ihn zu bearbeiten"
+
+msgid "Devices"
+msgstr "Geräte"
+
+msgid "Devices & Config"
+msgstr "Geräte & Konfiguration"
+
+msgid "Search devices…"
+msgstr "Geräte suchen…"
+
+msgid "➕ Add Device"
+msgstr "➕ Gerät hinzufügen"

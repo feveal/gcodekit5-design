@@ -184,6 +184,7 @@ impl DesignerToolbox {
     ) -> Rc<Self> {
         let main_container = Box::new(Orientation::Vertical, 0);
         main_container.set_hexpand(true);
+        main_container.set_halign(Align::Start);
         main_container.add_css_class("designer-toolbox");
         main_container.set_margin_top(5);
         main_container.set_margin_bottom(5);
@@ -193,8 +194,8 @@ impl DesignerToolbox {
         let scrolled = ScrolledWindow::builder()
             .hscrollbar_policy(PolicyType::Never)
             .vscrollbar_policy(PolicyType::Automatic)
+            .propagate_natural_height(true)
             .hexpand(false)
-            .vexpand(true)
             .build();
 
         let content_box = Box::new(Orientation::Vertical, 2);

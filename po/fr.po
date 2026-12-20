@@ -2848,8 +2848,14 @@ msgstr "Écoulé :"
 msgid "Remaining:"
 msgstr "Restant :"
 
-msgid "Hide Sidebar"
-msgstr "Masquer le panneau latéral"
+msgid "Hide Options"
+msgstr "Masquer les options"
+
+msgid "Expand visualizer"
+msgstr "Agrandir le visualiseur"
+
+msgid "Restore visualizer"
+msgstr "Restaurer le visualiseur"
 
 msgid "2D"
 msgstr "2D"
@@ -3028,9 +3034,6 @@ msgid "Stop preview"
 msgstr "Arrêter l'aperçu"
 
 #. Sidebar show panel (floating) — matches Device Console UX
-msgid "Show Sidebar"
-msgstr "Afficher le panneau latéral"
-
 msgid "Simulating stock removal…"
 msgstr "Simulation de l'enlèvement de matière…"
 
@@ -3171,3 +3174,18 @@ msgstr "Impossible de créer l'ombre : le contour du chemin n'est pas fermé"
 
 msgid "Keep original"
 msgstr "Conserver l'original"
+
+msgid "Please select or create a device entry to edit"
+msgstr "Veuillez sélectionner ou créer une entrée d’appareil à modifier"
+
+msgid "Devices"
+msgstr "Appareils"
+
+msgid "Devices & Config"
+msgstr "Appareils & Configuration"
+
+msgid "Search devices…"
+msgstr "Rechercher des appareils…"
+
+msgid "➕ Add Device"
+msgstr "➕ Ajouter un appareil"

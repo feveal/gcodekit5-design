@@ -22,6 +22,33 @@ fn approx(a: f32, b: f32) -> bool {
 }
 
 #[test]
+fn test_job_progress_tracks_program_lines_and_resets_on_replacement() {
+    let mut vis = parse("G90\nG1 X1\nG4 P1\nG1 X2");
+    for (lines, expected) in [(0, 0), (1, 0), (2, 1), (3, 2), (4, 3), (99, 3)] {
+        vis.set_job_progress(Some(lines));
+        assert_eq!(vis.job_command_count(), Some(expected));
+    }
+
+    vis.parse_gcode("G1 X3");
+    assert_eq!(vis.job_command_count(), None);
+    vis.set_job_progress(Some(1));
+    assert_eq!(vis.job_command_count(), Some(1));
+    vis.set_job_progress(None);
+    assert_eq!(vis.job_command_count(), None);
+}
+
+#[test]
+fn test_job_progress_marks_all_segments_of_a_non_xy_arc_together() {
+    let mut vis = parse("G18\nG0 X1 Z0\nG2 X0 Z1 I-1 K0\nG1 X2");
+    let total = vis.get_command_count();
+    assert!(total > 3);
+    vis.set_job_progress(Some(2));
+    assert_eq!(vis.job_command_count(), Some(1));
+    vis.set_job_progress(Some(3));
+    assert_eq!(vis.job_command_count(), Some(total - 1));
+}
+
+#[test]
 fn test_words_strip_paren_comment_keeps_following_words() {
     assert_eq!(strip_comments("G1 (move) X10").trim(), "G1   X10".trim());
     let words = parse_line("g1(c)x-1.5 ; Y99");

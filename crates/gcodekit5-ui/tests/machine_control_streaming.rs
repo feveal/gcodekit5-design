@@ -4,13 +4,83 @@
 
 use gcodekit5_communication::ConnectionDriver;
 use gcodekit5_communication::firmware::grbl::status_parser::MachinePosition;
+use gcodekit5_communication::{Communicator, ConnectionParams, SerialCommunicator};
+use gcodekit5_core::thread_safe;
 use gcodekit5_core::units::{FeedRateUnits, MeasurementSystem};
+use gcodekit5_ui::ui::gtk::machine_control::grbl_stream;
 use gcodekit5_ui::ui::gtk::machine_control::grbl_stream::{
     CharCountWindow, GRBL_RX_BUFFER_BYTES, GrblResponseLine, ResponseLineSplitter,
     classify_response, format_probe_move, jog_step_choices, jog_step_presets, line_cost,
     nearest_jog_step_preset, network_driver_for, parse_jog_feed, parse_probe_report,
     reported_axis_count, rotary_jog_command, steps_per_degree_to_send,
 };
+use gcodekit5_ui::ui::gtk::renderer_3d::generate_vertex_data;
+use gcodekit5_visualizer::Visualizer;
+
+#[path = "../src/ui/gtk/machine_control/direct_sender.rs"]
+mod direct_sender;
+use direct_sender::{DirectSender, SenderEvent};
+
+#[test]
+fn test_direct_sender_reports_transmitted_lines_before_acknowledgement() {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let (release, wait) = std::sync::mpsc::channel();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("timeout");
+        let mut data = Vec::new();
+        let mut buf = [0; 256];
+        while data.iter().filter(|byte| **byte == b'\n').count() < 2 {
+            let count = stream.read(&mut buf).expect("read program");
+            assert_ne!(count, 0);
+            data.extend_from_slice(&buf[..count]);
+        }
+        wait.recv_timeout(Duration::from_secs(5))
+            .expect("release acks");
+        stream.write_all(b"ok\nok\n").expect("send acks");
+    });
+
+    let mut comm = SerialCommunicator::new();
+    comm.connect(&ConnectionParams::tcp("127.0.0.1", port))
+        .expect("connect");
+    let (sender, events) = DirectSender::new(thread_safe(comm), thread_safe(false));
+    sender.send_gcode("G1 X1\nG1 X2");
+    loop {
+        match events
+            .recv_timeout(Duration::from_secs(5))
+            .expect("sender event")
+        {
+            SenderEvent::Sent(2) => break,
+            SenderEvent::Finished(outcome) => panic!("finished before sending: {outcome:?}"),
+            _ => {}
+        }
+    }
+    release.send(()).expect("release server");
+    server.join().expect("server");
+}
+
+#[test]
+fn test_sent_job_lines_change_only_their_toolpath_color() {
+    let mut vis = Visualizer::new();
+    vis.parse_gcode("M3 S500\nG0 X1\nG1 X2\nG1 X3");
+    let (travel_before, cut_before) = generate_vertex_data(&vis);
+    vis.set_job_progress(Some(3));
+    let (travel_after, cut_after) = generate_vertex_data(&vis);
+
+    assert_eq!(&travel_after[3..7], &[0.0, 0.65, 1.0, 1.0]);
+    assert_ne!(&travel_after[3..7], &travel_before[3..7]);
+    assert_eq!(&cut_after[3..7], &[0.0, 0.65, 1.0, 1.0]);
+    assert_eq!(&cut_after[17..21], &cut_before[17..21]);
+
+    vis.set_job_progress(None);
+    assert_eq!(generate_vertex_data(&vis), (travel_before, cut_before));
+}
 
 #[test]
 fn test_char_count_line_cost_includes_newline() {

@@ -18,7 +18,7 @@ use gcodekit5_settings::controller::SettingsController;
 use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Box, Button, CheckButton, DropDown, EventControllerKey, Grid, Image, Label, Orientation,
+    Align, Box, Button, CheckButton, DropDown, EventControllerKey, Grid, Label, Orientation,
     Overlay, Paned, PolicyType, ScrolledWindow, SizeGroup, SizeGroupMode, SpinButton, ToggleButton,
     accessible::Property as AccessibleProperty, pango::EllipsizeMode,
 };
@@ -152,10 +152,12 @@ pub struct MachineControlView {
     pub world_b: Option<Label>,
     pub world_c: Option<Label>,
     // Rotary axis DRO containers (for visibility control)
+    pub z_dro_container: Option<gtk4::Box>,
     pub a_dro_container: Option<gtk4::Box>,
     pub b_dro_container: Option<gtk4::Box>,
     pub c_dro_container: Option<gtk4::Box>,
     // Rotary axis jog buttons
+    pub jog_z_box: Option<gtk4::Box>,
     pub jog_a_pos: Option<Button>,
     pub jog_a_neg: Option<Button>,
     pub jog_b_pos: Option<Button>,
@@ -287,6 +289,8 @@ impl MachineControlView {
         sidebar_scroller.set_vexpand(true);
         sidebar_scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
         sidebar_scroller.set_child(Some(&sidebar));
+        // Ancho fijo del sidebar de máquina
+        sidebar_scroller.set_width_request(280);
 
         // Connection status strip (always visible)
         let status_strip = Box::new(Orientation::Horizontal, 10);
@@ -551,427 +555,289 @@ impl MachineControlView {
         disabled_reason_label.set_ellipsize(EllipsizeMode::End);
         sidebar.append(&disabled_reason_label);
 
-        // widget.append(&sidebar); // Moved to Paned setup
-
         // ═════════════════════════════════════════════
         // MAIN AREA
         // ═════════════════════════════════════════════
-        let main_area = Box::new(Orientation::Vertical, 12);
-        main_area.set_hexpand(false); // false - No reducir del mínimo
-        main_area.set_vexpand(true);
-        main_area.set_margin_top(12);
-        main_area.set_margin_bottom(12);
-        main_area.set_margin_start(12);
-        main_area.set_margin_end(12);
-        main_area.set_valign(Align::Center);
-
-        // Feed Rate & Spindle Speed Override Section
-        let override_section = Box::new(Orientation::Vertical, 8);
-        override_section.set_halign(Align::Center);
-        override_section.set_margin_bottom(12);
-
-        let override_title = Label::new(Some(&t!("Current Feed & Spindle")));
-        override_title.add_css_class("dim-label");
-        override_section.append(&override_title);
-
-        let override_box = Box::new(Orientation::Vertical, 6);
-        override_box.set_halign(Align::Center);
-
-        // Feed Rate Row (compact)
-        let feed_row = Box::new(Orientation::Horizontal, 8);
-
-        let feed_label = Label::new(Some(&t!("Feed:")));
-        feed_label.add_css_class("dim-label");
-        feed_label.set_width_request(50);
-
-        let feed_value = Label::new(Some("0.0 mm/min (100%)"));
-        feed_value.add_css_class("mc-override-value");
-        feed_value.set_width_chars(20);
-
-        let feed_controls = Box::new(Orientation::Horizontal, 2);
-        let feed_dec10 = Button::with_label("-10");
-        feed_dec10.set_tooltip_text(Some(&t!("Decrease feed rate by 10%")));
-        let feed_dec1 = Button::with_label("-1");
-        feed_dec1.set_tooltip_text(Some(&t!("Decrease feed rate by 1%")));
-        let feed_reset = Button::with_label("⟲");
-        feed_reset.set_tooltip_text(Some(&t!("Reset feed rate to 100%")));
-        let feed_inc1 = Button::with_label("+1");
-        feed_inc1.set_tooltip_text(Some(&t!("Increase feed rate by 1%")));
-        let feed_inc10 = Button::with_label("+10");
-        feed_inc10.set_tooltip_text(Some(&t!("Increase feed rate by 10%")));
+        let control_area = Box::new(Orientation::Vertical, 12);
+        control_area.add_css_class("mc-section");
+        control_area.set_hexpand(true); // Permite usar todo el ancho del panel central
+        control_area.set_vexpand(true); // Permite usar todo el alto del panel central
+        control_area.set_halign(Align::End); // Empuja el bloque a la derecha
+        control_area.set_valign(Align::End); // Empuja el bloque abajo
+        control_area.set_margin_top(12);
+        control_area.set_margin_bottom(12);
+        control_area.set_margin_start(12);
+        control_area.set_margin_end(12);
 
         let (feed_target, feed_set) = Self::override_target_widgets(
             &t!("Target feed override (%)"),
             &t!("Set the feed override to exactly the target percentage"),
         );
-
-        feed_controls.append(&feed_dec10);
-        feed_controls.append(&feed_dec1);
-        feed_controls.append(&feed_reset);
-        feed_controls.append(&feed_inc1);
-        feed_controls.append(&feed_inc10);
-        feed_controls.append(&feed_target);
-        feed_controls.append(&feed_set);
-
-        feed_row.append(&feed_label);
-        feed_row.append(&feed_value);
-        feed_row.append(&feed_controls);
-
-        // Spindle Speed Row (compact)
-        let spindle_row = Box::new(Orientation::Horizontal, 8);
-
-        let spindle_label = Label::new(Some(&t!("Spindle:")));
-        spindle_label.add_css_class("dim-label");
-        spindle_label.set_width_request(50);
-
-        let spindle_value = Label::new(Some("0 S (100%)"));
-        spindle_value.add_css_class("mc-override-value");
-        spindle_value.set_width_chars(20);
-
-        let spindle_controls = Box::new(Orientation::Horizontal, 2);
-        let spindle_dec10 = Button::with_label("-10");
-        spindle_dec10.set_tooltip_text(Some(&t!("Decrease spindle speed by 10%")));
-        let spindle_dec1 = Button::with_label("-1");
-        spindle_dec1.set_tooltip_text(Some(&t!("Decrease spindle speed by 1%")));
-        let spindle_reset = Button::with_label("⟲");
-        spindle_reset.set_tooltip_text(Some(&t!("Reset spindle speed to 100%")));
-        let spindle_stop = Button::with_label("■");
-        spindle_stop.set_tooltip_text(Some(&t!("Stop spindle")));
-        spindle_stop.add_css_class("destructive-action");
-        let spindle_inc1 = Button::with_label("+1");
-        spindle_inc1.set_tooltip_text(Some(&t!("Increase spindle speed by 1%")));
-        let spindle_inc10 = Button::with_label("+10");
-        spindle_inc10.set_tooltip_text(Some(&t!("Increase spindle speed by 10%")));
-
-        spindle_controls.append(&spindle_dec10);
-        spindle_controls.append(&spindle_dec1);
-        spindle_controls.append(&spindle_reset);
-        spindle_controls.append(&spindle_stop);
-        spindle_controls.append(&spindle_inc1);
-        spindle_controls.append(&spindle_inc10);
-
         let (spindle_target, spindle_set) = Self::override_target_widgets(
             &t!("Target spindle override (%)"),
             &t!("Set the spindle override to exactly the target percentage"),
         );
-        spindle_controls.append(&spindle_target);
-        spindle_controls.append(&spindle_set);
 
-        spindle_row.append(&spindle_label);
-        spindle_row.append(&spindle_value);
-        spindle_row.append(&spindle_controls);
+        let ovr = ui_builders::build_override_panel(
+            &feed_target,
+            &feed_set,
+            &spindle_target,
+            &spindle_set,
+        );
+        control_area.append(&ovr.container);
 
-        override_box.append(&feed_row);
-        override_box.append(&spindle_row);
-        override_section.append(&override_box);
-        main_area.append(&override_section);
+        // DROs + Acciones de cero y sonda
+        let dros = ui_builders::build_dro_panel();
+        control_area.append(&dros.container);
 
-        // DRO Section with buttons on the right
-        let dro_container = Box::new(Orientation::Horizontal, 12);
-        dro_container.set_hexpand(true);
-        dro_container.set_halign(Align::Center);
+        let ui_builders::DroPanel {
+            container: _,
+            z_box: dro_z_box,
+            x_dro,
+            y_dro,
+            z_dro,
+            x_zero_btn,
+            y_zero_btn,
+            z_zero_btn,
+            a_box,
+            b_box,
+            c_box,
+            a_dro,
+            b_dro,
+            c_dro,
+            a_zero_btn,
+            b_zero_btn,
+            c_zero_btn,
+            jog_a_neg,
+            jog_a_pos,
+            jog_b_neg,
+            jog_b_pos,
+            jog_c_neg,
+            jog_c_pos,
+            zero_all_btn,
+            goto_zero_btn,
+            goto_zero_include_z,
+            probe_z_btn,
+            probe_x_neg_btn,
+            probe_x_pos_btn,
+            probe_y_neg_btn,
+            probe_y_pos_btn,
+            world_x,
+            world_y,
+            world_z,
+            world_a,
+            world_b,
+            world_c,
+        } = dros;
 
-        // Left side: DRO displays
-        let dro_box = Box::new(Orientation::Vertical, 4);
-
-        let work_title = Label::new(Some(&t!("Work Coordinates (WPos)")));
-        work_title.add_css_class("dim-label");
-        dro_box.append(&work_title);
-
-        let create_dro = crate::ui::gtk::machine_control::ui_builders::create_dro;
-
-        let (x_box, x_dro, x_zero_btn) = create_dro("X", "WX");
-        let (y_box, y_dro, y_zero_btn) = create_dro("Y", "WY");
-        let (z_box, z_dro, z_zero_btn) = create_dro("Z", "WZ");
-
-        dro_box.append(&x_box);
-        dro_box.append(&y_box);
-        dro_box.append(&z_box);
-
-        // Rotary axis DRO displays (initially hidden, shown based on device capabilities)
-        let (a_box, a_dro, a_zero_btn) = create_dro("A", "WA");
-        let (b_box, b_dro, b_zero_btn) = create_dro("B", "WB");
-        let (c_box, c_dro, c_zero_btn) = create_dro("C", "WC");
-
-        // Rotary jog buttons sit in their axis's DRO row and show with it.
-        let rotary_jog = |axis_box: &gtk4::Box, axis: char| -> (Button, Button) {
-            let neg = Button::with_label("-");
-            neg.set_tooltip_text(Some(&format!("{} {axis}-", t!("Jog"))));
-            let pos = Button::with_label("+");
-            pos.set_tooltip_text(Some(&format!("{} {axis}+", t!("Jog"))));
-            for btn in [&neg, &pos] {
-                btn.add_css_class("circular");
-                btn.set_valign(Align::Center);
-                axis_box.append(btn);
-            }
-            (neg, pos)
-        };
-        let (jog_a_neg, jog_a_pos) = rotary_jog(&a_box, 'A');
-        let (jog_b_neg, jog_b_pos) = rotary_jog(&b_box, 'B');
-        let (jog_c_neg, jog_c_pos) = rotary_jog(&c_box, 'C');
-
-        // Hide rotary axis DROs initially
-        a_box.set_visible(false);
-        b_box.set_visible(false);
-        c_box.set_visible(false);
-
-        dro_box.append(&a_box);
-        dro_box.append(&b_box);
-        dro_box.append(&c_box);
-        // Right side: Zero All and Go to Work Zero buttons
-        let zero_actions = Box::new(Orientation::Vertical, 8);
-        zero_actions.set_valign(Align::Center);
-        let zero_all_btn = make_icon_label_button("edit-clear-symbolic", &t!("Zero All Axes"));
-        zero_all_btn.set_tooltip_text(Some(&t!("Set active work position to 0 for X/Y/Z")));
-        zero_all_btn.add_css_class("destructive-action");
-        zero_actions.append(&zero_all_btn);
-
-        let goto_zero_btn = make_icon_label_button("go-jump-symbolic", &t!("Go to Work Zero"));
-        goto_zero_btn.set_tooltip_text(Some(&t!(
-            "Rapid move to work origin (X/Y, or X/Y/Z if Include Z is checked)"
-        )));
-
-        // Checkbox for including Z axis in go to work zero
-        let goto_zero_include_z = CheckButton::with_label(&t!("Include Z"));
-        goto_zero_include_z.set_active(false);
-        goto_zero_include_z.set_tooltip_text(Some(&t!(
-            "When checked, Go to Work Zero will also move to Z0"
-        )));
-
-        let goto_zero_row = Box::new(Orientation::Horizontal, 8);
-        goto_zero_row.set_halign(Align::Start);
-        goto_zero_row.append(&goto_zero_btn);
-        goto_zero_row.append(&goto_zero_include_z);
-        zero_actions.append(&goto_zero_row);
-
-        // Quick Probe Z button (Milestone 6)
-        let probe_z_btn = make_icon_label_button("input-touchpad-symbolic", &t!("Probe Z"));
-        probe_z_btn.set_tooltip_text(Some(&t!("Quick Z-touch probe at current XY position")));
-        probe_z_btn.add_css_class("suggested-action");
-        zero_actions.append(&probe_z_btn);
-
-        // Quick Edge Find buttons row (Milestone 6)
-        let edge_probe_row = Box::new(Orientation::Horizontal, 4);
-        edge_probe_row.set_halign(Align::Center);
-        edge_probe_row.set_tooltip_text(Some(&t!("Quick edge find in direction")));
-
-        let probe_x_neg_btn = Button::from_icon_name("go-previous-symbolic");
-        probe_x_neg_btn.set_tooltip_text(Some(&t!("Probe X- edge")));
-        let probe_x_pos_btn = Button::from_icon_name("go-next-symbolic");
-        probe_x_pos_btn.set_tooltip_text(Some(&t!("Probe X+ edge")));
-        let probe_y_neg_btn = Button::from_icon_name("go-down-symbolic");
-        probe_y_neg_btn.set_tooltip_text(Some(&t!("Probe Y- edge")));
-        let probe_y_pos_btn = Button::from_icon_name("go-up-symbolic");
-        probe_y_pos_btn.set_tooltip_text(Some(&t!("Probe Y+ edge")));
-
-        for btn in [
-            &probe_x_neg_btn,
-            &probe_x_pos_btn,
-            &probe_y_neg_btn,
-            &probe_y_pos_btn,
-        ] {
-            btn.set_size_request(32, 32);
-            btn.add_css_class("flat");
-        }
-
-        let edge_probe_label = Label::new(Some(&t!("Edge:")));
-        edge_probe_label.add_css_class("dim-label");
-        edge_probe_label.set_margin_end(4);
-        edge_probe_row.append(&edge_probe_label);
-        edge_probe_row.append(&probe_x_neg_btn);
-        edge_probe_row.append(&probe_x_pos_btn);
-        edge_probe_row.append(&probe_y_neg_btn);
-        edge_probe_row.append(&probe_y_pos_btn);
-        zero_actions.append(&edge_probe_row);
-        dro_container.append(&dro_box);
-        dro_container.append(&zero_actions);
-
-        // Machine Coordinates (compact)
-        let world_box = Box::new(Orientation::Vertical, 2);
-        world_box.set_margin_top(8);
-        let world_title = Label::new(Some(&t!("Machine Coordinates (MPos)")));
-        world_title.add_css_class("dim-label");
-        world_box.append(&world_title);
-
-        let world_vals = Box::new(Orientation::Horizontal, 20);
-        world_vals.set_halign(Align::Center);
-        let world_x = Label::new(Some("MX: 0.000"));
-        let world_y = Label::new(Some("MY: 0.000"));
-        let world_z = Label::new(Some("MZ: 0.000"));
-        world_vals.append(&world_x);
-        world_vals.append(&world_y);
-        world_vals.append(&world_z);
-        world_box.append(&world_vals);
-
-        // Rotary axis machine coordinates (initially hidden)
-        let world_a = Label::new(Some("MA: 0.000"));
-        let world_b = Label::new(Some("MB: 0.000"));
-        let world_c = Label::new(Some("MC: 0.000"));
-        world_a.set_visible(false);
-        world_b.set_visible(false);
-        world_c.set_visible(false);
-        world_vals.append(&world_a);
-        world_vals.append(&world_b);
-        world_vals.append(&world_c);
-        main_area.append(&dro_container);
-        main_area.append(&world_box);
-
-        // Jog Controls (step and feed on same line)
-        let jog_area = Box::new(Orientation::Vertical, 8);
-        jog_area.set_halign(Align::Center);
-        jog_area.set_margin_top(12);
-
+        // Jog Controls + E-Stop
         let jog_step_mm = thread_safe(1.0_f32);
         let jog_feed_mm_per_min = thread_safe(2000.0_f32);
+        let jog = ui_builders::build_jog_panel();
+        control_area.append(&jog.container);
 
-        // Combined step and feed controls on one line
-        let jog_controls_box = Box::new(Orientation::Horizontal, 16);
-        jog_controls_box.set_halign(Align::Center);
+        let ui_builders::JogPanel {
+            container: _,
+            z_box: jog_z_box,
+            step_label,
+            step_combo,
+            continuous_jog_check,
+            jog_feed_entry,
+            jog_feed_units,
+            jog_x_pos,
+            jog_x_neg,
+            jog_y_pos,
+            jog_y_neg,
+            jog_z_pos,
+            jog_z_neg,
+            estop_btn,
+        } = jog;
 
-        // Step controls
-        let step_box = Box::new(Orientation::Horizontal, 8);
-        let step_label = Label::new(None);
-        step_label.add_css_class("dim-label");
-        step_box.append(&step_label);
+        // ═════════════════════════════════════════════
+        // CONTENEDOR CENTRAL: VISUALIZADOR Y CONTROLES
+        // ═════════════════════════════════════════════
 
-        let step_combo = new_text_dropdown();
-        step_combo.set_width_request(140);
-        step_box.append(&step_combo);
+        // --- 1. CUADRANTE INFERIOR IZQUIERDO: VISUALIZADOR ---
+        let visualizer_frame = Box::new(Orientation::Vertical, 4);
+        visualizer_frame.add_css_class("mc-section");
+        visualizer_frame.set_hexpand(true);
+        visualizer_frame.set_vexpand(true);
+        visualizer_frame.set_valign(Align::Fill);
 
-        let continuous_jog_check = CheckButton::with_label(&t!("Continuous"));
-        continuous_jog_check.set_tooltip_text(Some(&t!(
-            "Hold a jog button or numpad key to jog continuously; release to stop. \
-             Moves in short increments, so a soft limit stops the jog safely."
-        )));
-        step_box.append(&continuous_jog_check);
+        let vis_header = Box::new(Orientation::Horizontal, 6);
+        let vis_title = Label::new(Some(&t!("Visualizer")));
+        vis_title.add_css_class("mc-section-title");
+        vis_title.set_halign(Align::Center);
+        vis_title.set_hexpand(true);
 
-        // Feed controls
-        let feed_box = Box::new(Orientation::Horizontal, 8);
-        let feed_label = Label::new(Some(&t!("Jog Feed:")));
-        feed_label.add_css_class("dim-label");
-        feed_box.append(&feed_label);
+        let vis_help_btn = help_browser::make_help_button("visualizer");
+        vis_help_btn.add_css_class("flat");
+        vis_help_btn.add_css_class("mc-compact-btn");
 
-        let jog_feed_entry = gtk4::Entry::new();
-        jog_feed_entry.set_width_chars(8);
-        feed_box.append(&jog_feed_entry);
+        let vis_expand_btn = Button::from_icon_name("view-fullscreen-symbolic");
+        vis_expand_btn.add_css_class("flat");
+        vis_expand_btn.add_css_class("mc-compact-btn");
+        vis_expand_btn.set_tooltip_text(Some(&t!("Expand visualizer")));
 
-        let jog_feed_units = Label::new(None);
-        jog_feed_units.add_css_class("dim-label");
-        feed_box.append(&jog_feed_units);
+        vis_header.append(&vis_title);
+        vis_header.append(&vis_help_btn);
+        vis_header.append(&vis_expand_btn);
+        visualizer_frame.append(&vis_header);
 
-        jog_controls_box.append(&step_box);
-        jog_controls_box.append(&feed_box);
-        jog_area.append(&jog_controls_box);
+        // Contenedor móvil: viajará entre visualizer_frame (normal) y visualizer_expanded_box
+        let visualizer_content = Box::new(Orientation::Vertical, 0);
+        visualizer_content.set_hexpand(true);
+        visualizer_content.set_vexpand(true);
 
-        let kb_hint = Label::new(Some(&t!("Keyboard jog: 8/2/4/6 (XY), 9/3 (Z)")));
-        kb_hint.add_css_class("dim-label");
-        jog_area.append(&kb_hint);
-
-        // Directional Pads
-        let pads_box = Box::new(Orientation::Horizontal, 60);
-        pads_box.set_halign(Align::Center);
-        pads_box.set_valign(Align::Center);
-
-        // XY Pad
-        let xy_grid = Grid::new();
-        xy_grid.set_column_spacing(5);
-        xy_grid.set_row_spacing(5);
-
-        let jog_y_pos = make_icon_label_button("go-up-symbolic", "Y+");
-        jog_y_pos.set_tooltip_text(Some(&t!("Jog Y+")));
-        jog_y_pos.update_property(&[AccessibleProperty::Label(&t!("Jog Y+"))]);
-        let jog_x_neg = make_icon_label_button("go-previous-symbolic", "X-");
-        jog_x_neg.set_tooltip_text(Some(&t!("Jog X-")));
-        jog_x_neg.update_property(&[AccessibleProperty::Label(&t!("Jog X-"))]);
-        let jog_x_pos = make_icon_label_button("go-next-symbolic", "X+");
-        jog_x_pos.set_tooltip_text(Some(&t!("Jog X+")));
-        jog_x_pos.update_property(&[AccessibleProperty::Label(&t!("Jog X+"))]);
-        let jog_y_neg = make_icon_label_button("go-down-symbolic", "Y-");
-        jog_y_neg.set_tooltip_text(Some(&t!("Jog Y-")));
-        jog_y_neg.update_property(&[AccessibleProperty::Label(&t!("Jog Y-"))]);
-        let home_center = Label::new(Some("XY"));
-
-        // Style buttons
-        for btn in [&jog_y_pos, &jog_x_neg, &jog_x_pos, &jog_y_neg] {
-            btn.set_width_request(56);
-            btn.set_height_request(56);
+        if let Some(ref vis) = visualizer {
+            if vis.widget.parent().is_none() {
+                vis.widget.set_hexpand(true);
+                vis.widget.set_vexpand(true);
+                visualizer_content.append(&vis.widget);
+            }
+        } else {
+            let vis_placeholder = Label::new(Some(&t!("Visualizer")));
+            vis_placeholder.add_css_class("dim-label");
+            vis_placeholder.set_halign(Align::Center);
+            vis_placeholder.set_valign(Align::Center);
+            vis_placeholder.set_hexpand(true);
+            vis_placeholder.set_vexpand(true);
+            visualizer_content.append(&vis_placeholder);
         }
 
-        xy_grid.attach(&jog_y_pos, 1, 0, 1, 1);
-        xy_grid.attach(&jog_x_neg, 0, 1, 1, 1);
-        xy_grid.attach(&home_center, 1, 1, 1, 1);
-        xy_grid.attach(&jog_x_pos, 2, 1, 1, 1);
-        xy_grid.attach(&jog_y_neg, 1, 2, 1, 1);
-        pads_box.append(&xy_grid);
+        visualizer_frame.append(&visualizer_content);
 
-        // Z Pad & eStop
-        let z_estop_box = Box::new(Orientation::Horizontal, 20);
-        z_estop_box.set_valign(Align::Center);
+        // --- 2. CUADRANTE INFERIOR DERECHO: CONTROLES DE MÁQUINA ---
+        let ctrl_frame = Box::new(Orientation::Vertical, 4);
+        ctrl_frame.add_css_class("mc-section");
+        ctrl_frame.set_hexpand(true);
+        ctrl_frame.set_vexpand(true);
+        ctrl_frame.set_valign(Align::Fill);
 
-        let z_box = Box::new(Orientation::Vertical, 5);
-        z_box.set_valign(Align::Center);
-        let jog_z_pos = make_icon_label_button("go-up-symbolic", "Z+");
-        jog_z_pos.set_tooltip_text(Some(&t!("Jog Z+")));
-        jog_z_pos.update_property(&[AccessibleProperty::Label(&t!("Jog Z+"))]);
-        let z_label = Label::new(Some("Z"));
-        // Match the XY pad's center row height so Z+/Z- align with Y+/Y-.
-        z_label.set_width_request(56);
-        z_label.set_height_request(56);
-        z_label.set_halign(Align::Center);
-        z_label.set_valign(Align::Center);
-        let jog_z_neg = make_icon_label_button("go-down-symbolic", "Z-");
-        jog_z_neg.set_tooltip_text(Some(&t!("Jog Z-")));
-        jog_z_neg.update_property(&[AccessibleProperty::Label(&t!("Jog Z-"))]);
+        // Quitar mc-section de control_area y ponerle solo el fondo oscuro interior
+        control_area.remove_css_class("mc-section");
+        control_area.add_css_class("mc-dark-panel");
+        control_area.set_margin_top(0);
+        control_area.set_margin_bottom(0);
+        control_area.set_margin_start(0);
+        control_area.set_margin_end(0);
+        control_area.set_hexpand(true);
+        control_area.set_vexpand(true);
+        control_area.set_halign(Align::Fill);
+        control_area.set_valign(Align::Fill);
 
-        for btn in [&jog_z_pos, &jog_z_neg] {
-            btn.set_width_request(56);
-            btn.set_height_request(56);
+        let ctrl_header = Box::new(Orientation::Horizontal, 6);
+        let ctrl_title = Label::new(Some(&t!("Machine Control")));
+        ctrl_title.add_css_class("mc-section-title");
+        ctrl_title.set_halign(Align::Center);
+        ctrl_title.set_hexpand(true);
+
+        let ctrl_help_btn = help_browser::make_help_button("machine_control");
+        ctrl_help_btn.add_css_class("flat");
+        ctrl_help_btn.add_css_class("mc-compact-btn");
+
+        ctrl_header.append(&ctrl_title);
+        ctrl_header.append(&ctrl_help_btn);
+        ctrl_frame.append(&ctrl_header);
+
+        // Hacer que cada subbloque (Overrides, DROs, Jog) se acople al ancho y alto del panel
+        let mut child = control_area.first_child();
+        while let Some(w) = child {
+            w.set_hexpand(true);
+            w.set_vexpand(true);
+            w.set_halign(Align::Fill);
+            w.set_valign(Align::Fill);
+            child = w.next_sibling();
         }
 
-        z_box.append(&jog_z_pos);
-        z_box.append(&z_label);
-        z_box.append(&jog_z_neg);
-        z_estop_box.append(&z_box);
+        let ctrl_scroller = ScrolledWindow::new();
+        ctrl_scroller.set_policy(PolicyType::Automatic, PolicyType::Automatic);
+        ctrl_scroller.set_hexpand(true);
+        ctrl_scroller.set_vexpand(true);
+        ctrl_scroller.set_child(Some(&control_area));
+        ctrl_frame.append(&ctrl_scroller);
 
-        // eStop
-        let estop_btn = Button::new();
-        let estop_content = Box::new(Orientation::Vertical, 2);
-        estop_content.set_halign(Align::Center);
-        estop_content.set_valign(Align::Center);
-        let estop_picture = Image::from_resource("/com/gcodekit5/images/eStop2.png");
-        estop_picture.set_pixel_size(64);
-        let estop_text = Label::new(Some(&t!("E-STOP")));
-        estop_text.add_css_class("title-4");
-        estop_content.append(&estop_picture);
-        estop_content.append(&estop_text);
-        estop_btn.set_child(Some(&estop_content));
-        estop_btn.set_tooltip_text(Some(&t!("Emergency stop (soft reset Ctrl-X)")));
-        estop_btn.update_property(&[AccessibleProperty::Label(&t!("Emergency stop"))]);
+        // ---
 
-        estop_btn.add_css_class("estop-big");
-        // Shorter button, centered; width can be a bit larger.
-        estop_btn.set_width_request(112);
-        estop_btn.set_height_request(80);
-        estop_btn.set_hexpand(false);
-        estop_btn.set_vexpand(false);
-        estop_btn.set_valign(Align::Center);
-        z_estop_box.append(&estop_btn);
+        // --- MONTAJE DIRECTO DEL ÁREA CENTRAL (VISUALIZADOR + CONTROLES) ---
+        let bottom_row = Box::new(Orientation::Horizontal, 12);
+        bottom_row.set_homogeneous(true); // 50% ancho cada cuadrante
+        bottom_row.set_hexpand(true);
+        bottom_row.set_vexpand(true);
+        bottom_row.set_valign(Align::Fill);
+        bottom_row.set_width_request(900);
+        bottom_row.set_height_request(620);
+        bottom_row.set_margin_top(12);
+        bottom_row.set_margin_bottom(12);
+        bottom_row.set_margin_start(12);
+        bottom_row.set_margin_end(12);
+        bottom_row.append(&visualizer_frame);
+        bottom_row.append(&ctrl_frame);
 
-        pads_box.append(&z_estop_box);
-        jog_area.append(&pads_box);
+        // ScrolledWindow horizontal y vertical para resoluciones menores (1280x800)
+        let center_scroller = ScrolledWindow::new();
+        center_scroller.set_policy(PolicyType::Automatic, PolicyType::Automatic);
+        center_scroller.set_hexpand(true);
+        center_scroller.set_vexpand(true);
+        center_scroller.set_child(Some(&bottom_row));
 
-        main_area.append(&jog_area);
+        // 3. OVERLAY PARA EXPANDIR EL VISUALIZADOR
+        let center_overlay = Overlay::new();
+        center_overlay.set_hexpand(true);
+        center_overlay.set_vexpand(true);
+        center_overlay.set_child(Some(&center_scroller));
 
-        // Setup Paned
-        // Layout: [sidebar] | [editor (top) + console (bottom)]
-        let main_scroller = ScrolledWindow::new();
-        main_scroller.set_hexpand(true);
-        main_scroller.set_vexpand(true);
-        main_scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
-        main_scroller.set_child(Some(&main_area));
+        let visualizer_expanded_box = Box::new(Orientation::Vertical, 4);
+        visualizer_expanded_box.add_css_class("mc-expanded-overlay");
+        visualizer_expanded_box.set_halign(Align::Start);
+        visualizer_expanded_box.set_valign(Align::End);
+        visualizer_expanded_box.set_margin_start(12);
+        visualizer_expanded_box.set_margin_bottom(12);
+        visualizer_expanded_box.set_visible(false);
+        center_overlay.add_overlay(&visualizer_expanded_box);
 
+        // Lógica del botón Expandir / Replegar
+        let vis_expanded = Rc::new(Cell::new(false));
+        {
+            let vis_expanded = vis_expanded.clone();
+            let center_overlay = center_overlay.clone();
+            let visualizer_frame = visualizer_frame.clone();
+            let visualizer_expanded_box = visualizer_expanded_box.clone();
+            let vis_header = vis_header.clone();
+            let visualizer_content = visualizer_content.clone();
+
+            vis_expand_btn.connect_clicked(move |btn| {
+                let next_state = !vis_expanded.get();
+                vis_expanded.set(next_state);
+
+                if next_state {
+                    let w = ((center_overlay.width() - 24) as f64).max(300.0) as i32;
+                    let h = ((center_overlay.height() - 24) as f64 * 0.8).max(300.0) as i32;
+                    visualizer_expanded_box.set_size_request(w, h);
+
+                    visualizer_frame.remove(&vis_header);
+                    visualizer_frame.remove(&visualizer_content);
+                    visualizer_expanded_box.append(&vis_header);
+                    visualizer_expanded_box.append(&visualizer_content);
+                    visualizer_expanded_box.set_visible(true);
+
+                    btn.set_icon_name("view-restore-symbolic");
+                    btn.set_tooltip_text(Some(&t!("Restore visualizer")));
+                } else {
+                    visualizer_expanded_box.set_visible(false);
+                    visualizer_expanded_box.remove(&vis_header);
+                    visualizer_expanded_box.remove(&visualizer_content);
+                    visualizer_frame.append(&vis_header);
+                    visualizer_frame.append(&visualizer_content);
+                    btn.set_icon_name("view-fullscreen-symbolic");
+                    btn.set_tooltip_text(Some(&t!("Expand visualizer")));
+                }
+            });
+        }
+
+        // Conectar center_overlay a inner_paned
         let inner_paned = Paned::new(Orientation::Horizontal);
-        inner_paned.set_start_child(Some(&main_scroller));
+        inner_paned.set_start_child(Some(&center_overlay));
 
         // ==========================================
         // PANEL DERECHO DIVIDIDO VERTICALMENTE
@@ -979,6 +845,9 @@ impl MachineControlView {
         let right_vpaned = Paned::new(Orientation::Vertical);
         right_vpaned.set_vexpand(true);
         right_vpaned.set_hexpand(true);
+        right_vpaned.set_margin_top(12);
+        right_vpaned.set_margin_bottom(12);
+        right_vpaned.set_margin_end(12);
 
         // ---- Editor de G-code (PARTE SUPERIOR) ----
         let editor_scroller = ScrolledWindow::new();
@@ -1003,7 +872,7 @@ impl MachineControlView {
         editor_header.set_margin_end(6);
         editor_header.set_margin_top(6);
         let editor_title = Label::new(Some(&t!("G-Code Editor")));
-        editor_title.add_css_class("dim-label");
+        editor_title.add_css_class("mc-section-title");
         editor_title.set_halign(Align::Start);
         editor_title.set_hexpand(true);
         editor_header.append(&editor_title);
@@ -1017,6 +886,7 @@ impl MachineControlView {
         editor_header.append(&save_editor_btn);
 
         let editor_container = Box::new(Orientation::Vertical, 0);
+        editor_container.add_css_class("mc-section");
         editor_container.set_vexpand(true);
         editor_container.append(&editor_header);
         editor_container.append(&editor_scroller);
@@ -1024,13 +894,11 @@ impl MachineControlView {
         right_vpaned.set_start_child(Some(&editor_container));
 
         // ---- Consola del dispositivo (PARTE INFERIOR) ----
-        let console_container = Box::new(Orientation::Vertical, 10);
+        let console_container = Box::new(Orientation::Vertical, 6);
+        console_container.add_css_class("mc-section");
         console_container.set_hexpand(true);
         console_container.set_vexpand(true);
-        console_container.set_margin_top(12);
-        console_container.set_margin_bottom(12);
-        console_container.set_margin_start(12);
-        console_container.set_margin_end(12);
+        console_container.set_margin_top(6);
 
         // Device Console header
         let console_header = Box::new(Orientation::Horizontal, 6);
@@ -1163,12 +1031,27 @@ impl MachineControlView {
         // about 300px; never let the column shrink below that.
         right_vpaned.set_width_request(EDITOR_COLUMN_MIN_WIDTH);
         inner_paned.set_shrink_end_child(false);
+        inner_paned.set_resize_start_child(true);
+        inner_paned.set_resize_end_child(false);
 
-        // Controls keep their natural width (so nothing is clipped); extra space
-        // goes to the editor column. The user can still drag the divider.
-        main_scroller.set_propagate_natural_width(true);
-        inner_paned.set_resize_start_child(false);
-        inner_paned.set_resize_end_child(true);
+        // Posicionar el divisor inicial de la columna derecha
+        let inner_sized = Rc::new(Cell::new(false));
+        inner_paned.add_tick_callback({
+            let inner_sized = inner_sized.clone();
+            move |paned, _| {
+                if inner_sized.get() {
+                    return glib::ControlFlow::Break;
+                }
+                let width = paned.width();
+                if width > 0 {
+                    let right_col_width = 360;
+                    let pos = (width - right_col_width).max(EDITOR_COLUMN_MIN_WIDTH);
+                    paned.set_position(pos);
+                    inner_sized.set(true);
+                }
+                glib::ControlFlow::Continue
+            }
+        });
 
         let console_show_panel = Box::new(Orientation::Horizontal, 0);
         console_show_panel.add_css_class("osd");
@@ -1187,7 +1070,7 @@ impl MachineControlView {
         widget.set_start_child(Some(&sidebar_scroller));
         widget.set_end_child(Some(&inner_overlay));
 
-        // Initial sizing (20% left sidebar / 80% main), then let the user resize.
+        // Fix Size 280
         let outer_sized = Rc::new(Cell::new(false));
         widget.add_tick_callback({
             let outer_sized = outer_sized.clone();
@@ -1199,14 +1082,19 @@ impl MachineControlView {
                 if width <= 0 {
                     return glib::ControlFlow::Continue;
                 }
-                paned.set_position((width as f64 * 0.20) as i32);
+                paned.set_position(280);
                 outer_sized.set(true);
                 glib::ControlFlow::Break
             }
         });
 
-        // No reducir del tamaño menor definido
+        // Sidebar izquierdo: ancho fijo, no se encoge ni se expande.
         widget.set_shrink_start_child(false);
+        widget.set_resize_start_child(false);
+
+        // El overlay de la derecha (centro + editor) absorbe todo el espacio sobrante.
+        widget.set_shrink_end_child(false);
+        widget.set_resize_end_child(true);
 
         let communicator = thread_safe(SerialCommunicator::new());
 
@@ -1343,6 +1231,23 @@ impl MachineControlView {
             });
         }
 
+        let ui_builders::OverridePanel {
+            container: _,
+            feed_value,
+            feed_dec10,
+            feed_dec1,
+            feed_reset,
+            feed_inc1,
+            feed_inc10,
+            spindle_value,
+            spindle_dec10,
+            spindle_dec1,
+            spindle_reset,
+            spindle_stop,
+            spindle_inc1,
+            spindle_inc10,
+        } = ovr;
+
         let view = Self {
             widget,
             port_combo,
@@ -1397,6 +1302,7 @@ impl MachineControlView {
             world_x,
             world_y,
             world_z,
+
             // Rotary axis DRO and machine coordinates (initially None)
             a_dro: Some(a_dro),
             b_dro: Some(b_dro),
@@ -1405,6 +1311,7 @@ impl MachineControlView {
             world_b: Some(world_b),
             world_c: Some(world_c),
             // Rotary axis DRO containers (for visibility control)
+            z_dro_container: Some(dro_z_box),
             a_dro_container: Some(a_box),
             b_dro_container: Some(b_box),
             c_dro_container: Some(c_box),
@@ -1466,6 +1373,7 @@ impl MachineControlView {
             jog_y_neg,
             jog_z_pos,
             jog_z_neg,
+            jog_z_box: Some(jog_z_box),
             estop_btn,
             communicator,
             status_bar: status_bar.clone(),
@@ -2221,6 +2129,11 @@ impl MachineControlView {
                                 view_timeout.log(&Self::decode_response_line(&line));
                             }
                             SenderEvent::Status(line) => view_timeout.apply_status_report(&line),
+                            SenderEvent::Sent(lines) => {
+                                if let Some(vis) = view_timeout.visualizer.as_ref() {
+                                    vis.set_job_progress(lines);
+                                }
+                            }
                             SenderEvent::Progress(percent) => {
                                 Self::update_progress(
                                     &view_timeout.status_bar,
@@ -2244,6 +2157,9 @@ impl MachineControlView {
 
                 *view_clone.job_start_time.lock() = Some(std::time::Instant::now());
                 view_clone.update_job_controls();
+                if let Some(vis) = view_clone.visualizer.as_ref() {
+                    vis.begin_job(&content);
+                }
                 sender.send_gcode(&content);
             });
         }
@@ -2451,6 +2367,7 @@ impl MachineControlView {
             let widget_for_dialog = view.widget.clone();
             let console = view.device_console.clone();
             let is_streaming = view.is_streaming.clone();
+            let axis_count = view.axis_count.clone();
             view.zero_all_btn.connect_clicked(move |_| {
                 if Self::job_running(&is_streaming, &console) {
                     return;
@@ -2458,11 +2375,12 @@ impl MachineControlView {
                 let communicator = communicator.clone();
                 let wcs_btns = wcs_btns.clone();
                 let console = console.clone();
+                let has_z = axis_count.get() >= 3;
                 let parent = widget_for_dialog.root().and_downcast::<gtk4::Window>();
                 crate::ui::gtk::common::dialog::show_question(
                     &t!("Zero all work axes?"),
                     &t!(
-                        "This sets the active work coordinate system so the current X/Y/Z becomes 0."
+                        "This sets the active work coordinate system so the current axes become 0."
                     ),
                     parent.as_ref(),
                     move |resp| {
@@ -2472,7 +2390,11 @@ impl MachineControlView {
                                 .position(|b| b.is_active())
                                 .map(|i| i + 1)
                                 .unwrap_or(1);
-                            let cmd = format!("G10 L20 P{p} X0 Y0 Z0");
+                            let cmd = if has_z {
+                                format!("G10 L20 P{p} X0 Y0 Z0")
+                            } else {
+                                format!("G10 L20 P{p} X0 Y0")
+                            };
                             if let Some(c) = console.as_ref() {
                                 c.append_log(&format!("> {}\n", cmd));
                             }
@@ -2678,14 +2600,30 @@ impl MachineControlView {
     /// Update axis visibility based on device axis count
     /// Shows/hides rotary axis controls (A, B, C) based on the configured axis count
     pub fn update_axis_visibility(&self, count: u8) {
-        let count = count.clamp(3, 6);
+        let count = count.clamp(2, 6);
         self.axis_count.set(count);
+
+        // Show/hide Z axis (3rd axis)
+        let show_z = count >= 3;
+        if let Some(ref container) = self.z_dro_container {
+            container.set_visible(show_z);
+        }
+
+        if let Some(ref z_pad) = self.jog_z_box {
+            z_pad.set_visible(show_z);
+        }
+
+        self.world_z.set_visible(show_z);
+        self.jog_z_pos.set_visible(show_z);
+        self.jog_z_neg.set_visible(show_z);
+        self.goto_zero_include_z.set_visible(show_z);
 
         // Show/hide A axis (4th axis)
         let show_a = count >= 4;
         if let Some(ref container) = self.a_dro_container {
             container.set_visible(show_a);
         }
+
         if let Some(ref btn) = self.a_zero_btn {
             btn.set_visible(show_a);
         }
@@ -2936,6 +2874,10 @@ impl MachineControlView {
             self.waiting_for_ack.clone(),
         );
         sender.set_pen_mode(device_status::get_active_pen_mode());
+        if let Some(vis) = self.visualizer.as_ref() {
+            vis.begin_job(&sender.prepared_gcode(content));
+        }
+        let progress_sender = sender.clone();
         let sender: Rc<dyn Sender> = Rc::new(sender);
         *self.active_sender.borrow_mut() = Some(sender.clone());
         *self.job_start_time.lock() = Some(std::time::Instant::now());
@@ -2944,6 +2886,9 @@ impl MachineControlView {
 
         let view = self.clone();
         glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+            if let Some(vis) = view.visualizer.as_ref() {
+                vis.set_job_progress(progress_sender.sent_lines());
+            }
             while let Ok(message) = receiver.try_recv() {
                 if message.starts_with('>') {
                     view.log(&message);
@@ -2963,6 +2908,9 @@ impl MachineControlView {
                     );
                 }
                 if message.to_ascii_lowercase().contains("completed") {
+                    if let Some(vis) = view.visualizer.as_ref() {
+                        vis.set_job_progress(progress_sender.sent_lines());
+                    }
                     view.finish_flow_control_job();
                     return glib::ControlFlow::Break;
                 }

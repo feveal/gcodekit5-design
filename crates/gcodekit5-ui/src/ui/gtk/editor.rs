@@ -239,7 +239,6 @@ impl GcodeEditor {
         view.set_show_right_margin(true);
         view.set_right_margin_position(80);
 
-        // Try to set a dark style scheme if available, matching the app's dark theme
         let scheme_manager = StyleSchemeManager::default();
 
         // Add custom search path for styles
@@ -265,33 +264,39 @@ impl GcodeEditor {
         let style_path_refs: Vec<&str> = new_style_paths.iter().map(|s| s.as_str()).collect();
         scheme_manager.set_search_path(&style_path_refs);
 
-        // Detectar si el sistema o la app está usando tema oscuro de forma dinámica
-        let style_manager = StyleManager::default();
-        let is_dark = style_manager.is_dark();
+        let apply_scheme = {
+            let buffer = buffer.clone();
+            let scheme_manager = scheme_manager.clone();
+            move |is_dark: bool| {
+                let scheme_name = if is_dark {
+                    if scheme_manager.scheme("gcode-dark").is_some() {
+                        "gcode-dark"
+                    } else if scheme_manager.scheme("oblivion").is_some() {
+                        "oblivion"
+                    } else {
+                        "classic"
+                    }
+                } else if scheme_manager.scheme("gcode-bright").is_some() {
+                    "gcode-bright"
+                } else if scheme_manager.scheme("kate").is_some() {
+                    "kate"
+                } else {
+                    "classic"
+                };
 
-        let scheme_name = if is_dark {
-            // Intenta usar esquemas oscuros
-            if scheme_manager.scheme("gcode-dark").is_some() {
-                "gcode-dark"
-            } else if scheme_manager.scheme("oblivion").is_some() {
-                "oblivion" // Esquema oscuro estándar de GtkSourceView
-            } else {
-                "classic"
-            }
-        } else {
-            // Esquemas claros originales
-            if scheme_manager.scheme("gcode-bright").is_some() {
-                "gcode-bright"
-            } else if scheme_manager.scheme("kate").is_some() {
-                "kate"
-            } else {
-                "classic"
+                if let Some(scheme) = scheme_manager.scheme(scheme_name) {
+                    buffer.set_style_scheme(Some(&scheme));
+                }
             }
         };
 
-        if let Some(scheme) = scheme_manager.scheme(scheme_name) {
-            buffer.set_style_scheme(Some(&scheme));
-        }
+        let style_manager = StyleManager::default();
+        apply_scheme(style_manager.is_dark());
+
+        // Actualizar automáticamente cuando cambie el tema (Light / Dark / System)
+        style_manager.connect_dark_notify(move |sm| {
+            apply_scheme(sm.is_dark());
+        });
 
         // Load G-code language definition
         let lm = LanguageManager::default();
