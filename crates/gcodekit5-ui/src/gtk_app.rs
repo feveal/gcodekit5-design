@@ -177,6 +177,7 @@ fn main_window(app: &Application, width: u32, height: u32) -> (ApplicationWindow
         .default_width(width)
         .default_height(height)
         .build();
+    window.add_css_class("gk-main-window");
     let main_box = GtkBox::new(Orientation::Vertical, 0);
     let scroll = ScrolledWindow::new();
     scroll.set_child(Some(&main_box));

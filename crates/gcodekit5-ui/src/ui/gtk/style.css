@@ -691,3 +691,25 @@ button.mc-compact-btn {
 .visualizer-osd.designer-osd button:disabled {
     opacity: 0.4;
 }
+
+/* Contorno claro */
+window.gk-main-window.background.csd {
+    outline: 2px solid rgba(255, 255, 255, 0.32);
+    outline-offset: -1px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.75),
+                0 0 12px rgba(130, 180, 255, 0.30);
+}
+
+/* Al perder el foco */
+window.gk-main-window.background.csd:backdrop {
+    outline: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Sin contorno ni sombra al maximizar */
+window.gk-main-window.background.csd.maximized {
+    outline: none;
+    box-shadow: none;
+}
+
+
