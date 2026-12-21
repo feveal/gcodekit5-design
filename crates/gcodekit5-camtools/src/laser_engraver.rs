@@ -549,7 +549,7 @@ impl BitmapImageEngraver {
         gcode.push('\n');
 
         gcode.push_str(&format!(
-            "G0 X{:.3} Y{:.3} ; Return to work origin offset\n",
+            "G0 X{:.2} Y{:.2} ; Return to work origin offset\n",
             self.params.offset_x, self.params.offset_y
         ));
 
@@ -605,7 +605,7 @@ impl BitmapImageEngraver {
                 width as f32 * pixel_width
             };
             gcode.push_str(&format!(
-                "G0 X{:.3} Y{:.3}\n",
+                "G0 X{:.2} Y{:.2}\n",
                 start_x + self.params.offset_x,
                 y_pos + self.params.offset_y
             ));
@@ -733,21 +733,22 @@ impl BitmapImageEngraver {
             // Rapid positioning with the laser at zero power
             match axes {
                 ScanAxes::X { y } => {
-                    gcode.push_str(&format!("G0 X{:.3} Y{:.3} S0\n", start, y));
+                    gcode.push_str(&format!("G0 X{:.2} Y{:.2} S0\n", start, y));
                 }
                 ScanAxes::Y { x } => {
-                    gcode.push_str(&format!("G0 X{:.3} Y{:.3} S0\n", x, start));
+                    gcode.push_str(&format!("G0 X{:.2} Y{:.2} S0\n", x, start));
                 }
             }
             gcode.push_str(&format!(
-                "G1 {}{:.3} S{} F{:.0} M4\n",
+                "G1 {}{:.2} S{} F{:.0} M4\n",
                 scan_axis, end, power, self.params.feed_rate
             ));
         } else {
-            // Continuation of the burst at a new power level
-            gcode.push_str(&format!("G1 {}{:.3} S{}\n", scan_axis, end, power));
+            // Continuation of the burst at a new power level (modal G1 omitted)
+            gcode.push_str(&format!("{}{:.2} S{}\n", scan_axis, end, power));
         }
     }
+
 
     fn generate_vertical_scan_with_progress<F>(
         &self,
@@ -781,7 +782,7 @@ impl BitmapImageEngraver {
                 height as f32 * pixel_width
             };
             gcode.push_str(&format!(
-                "G0 X{:.3} Y{:.3}\n",
+                "G0 X{:.2} Y{:.2}\n",
                 x_pos + self.params.offset_x,
                 start_y + self.params.offset_y
             ));

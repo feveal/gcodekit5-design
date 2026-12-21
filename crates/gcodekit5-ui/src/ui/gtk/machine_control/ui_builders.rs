@@ -408,6 +408,7 @@ pub fn build_jog_panel() -> JogPanel {
     estop_btn.set_vexpand(false);
     estop_btn.set_halign(Align::Start);
     estop_btn.set_valign(Align::End);
+    estop_btn.set_margin_start(8);
 
     // 3. MONTAJE DEL ÁRBOL
     step_box.append(&step_label);
